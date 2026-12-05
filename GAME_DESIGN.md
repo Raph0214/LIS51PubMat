@@ -38,3 +38,21 @@ Clues are divided into three types:
 1. **Track Clues** – Clues that suggest one or more possible LIS tracks. They can overlap across multiple tracks, requiring players to consider the combination of evidence.
 2. **Context Clues** – Clues that provide additional information about the person or their environment. They help determine whether other clues are actually relevant to the person being investigated.
 3. **Distractor Clues** – Clues that appear relevant but do not actually relate to the person's track. They may belong to another person or have an unrelated explanation.
+
+## Clue Distribution
+
+Each investigation contains 7 clues:
+
+- 3 Track Clues – Selected from the target's LIS track.
+- 2 Distractor Clues – Selected from other LIS tracks.
+- 2 Context Clues – One paired with each distractor clue to explain its presence.
+
+## Clue Pool
+
+Each of the six LIS tracks initially has 5 possible track clues, giving a total of 30 clues.
+
+Every track clue also has an associated context clue.
+
+When a track clue is selected as a distractor in an investigation, its paired context clue is included as well.
+
+This allows the same clue to serve as either a track clue or a distractor clue, depending on the investigation.
