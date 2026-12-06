@@ -31,28 +31,24 @@ The game features six LIS tracks, each representing a different area of informat
 5. **Legal Information**
 6. **Finance**
 
-## Clues
+## CLUE SYSTEM
 
-Clues are divided into three types:
+The game uses a shared pool of physical objects as clues. Each object is associated with multiple LIS tracks. Players must examine the combination of clues to identify the target's track.
 
-1. **Track Clues** – Clues that suggest one or more possible LIS tracks. They can overlap across multiple tracks, requiring players to consider the combination of evidence.
-2. **Context Clues** – Clues that provide additional information about the person or their environment. They help determine whether other clues are actually relevant to the person being investigated.
-3. **Distractor Clues** – Clues that appear relevant but do not actually relate to the person's track. They may belong to another person or have an unrelated explanation.
+### Matrix
 
-## Clue Distribution
+| Clue Object          | Librarianship | Archiving | IT  | Health | Legal | Finance |
+| -------------------- | ------------- | --------- | --- | ------ | ----- | ------- |
+| Statistical report   | ✓             |           | ✓   |        |       | ✓       |
+| Ledger               | ✓             | ✓         |     | ✓      |       | ✓       |
+| Preservation sleeve  |               | ✓         |     | ✓      | ✓     |         |
+| Audit trail          |               | ✓         | ✓   |        | ✓     | ✓       |
+| Membership agreement | ✓             |           | ✓   | ✓      | ✓     |         |
 
-Each investigation contains 7 clues:
+Each track has a unique combination of three clues.
 
-- 3 Track Clues – Selected from the target's LIS track.
-- 2 Distractor Clues – Selected from other LIS tracks.
-- 2 Context Clues – One paired with each distractor clue to explain its presence.
+### Types
 
-## Clue Pool
-
-Each of the six LIS tracks initially has 5 possible track clues, giving a total of 30 clues.
-
-Every track clue also has an associated context clue.
-
-When a track clue is selected as a distractor in an investigation, its paired context clue is included as well.
-
-This allows the same clue to serve as either a track clue or a distractor clue, depending on the investigation.
+1. **Track clues:** The three objects associated with the target's LIS track.
+2. **Distractor clues:** The two remaining objects not associated with the target's track.
+3. **Context clues:** Each object has one context clue explaining why it is present but unrelated to the target.
