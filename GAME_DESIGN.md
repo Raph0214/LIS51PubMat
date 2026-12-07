@@ -10,15 +10,25 @@ The objective is to examine the evidence and determine which of the six LIS trac
 
 ## CORE GAMEPLAY
 
-The player investigates a person's environment to determine which LIS track they belong to.
+### Investigation Loop
 
-Each investigation uses a randomized selection of clues, making subsequent playthroughs different.
+1. Start a new investigation.
+2. Search the environment for clue objects.
+3. Inspect objects to reveal their information.
+4. Discovered clues are automatically recorded in the journal.
+5. Confirm or cross off clues in the journal to narrow down possible LIS tracks.
+6. Submit a track whenever ready.
+7. The investigation ends, allowing the player to start a new one.
 
-1. The player looks around a fixed 3D environment and inspects objects to discover clues.
-2. Discovered clues are recorded in a journal.
-3. Clues can overlap between multiple tracks, requiring the player to consider the combination of evidence rather than relying on a single clue.
-4. Some clues provide context that helps determine whether other clues are actually relevant to the person being investigated.
-5. The player examines the collected evidence and identifies the person's LIS track.
+### Investigation Rules
+
+- Players can submit an answer at any point, regardless of how many clues they have found.
+- Discovered clues are automatically recorded in the journal.
+- Players can change confirmed or crossed-off clues at any time before submitting.
+- The journal displays all six LIS tracks and updates the possible tracks based on the selected evidence.
+- Each new investigation randomly selects a target track and randomizes the locations of the five clue objects.
+- Submitting either a correct or incorrect answer ends the investigation.
+- The game does not reveal the correct track or explain the clues after submission to avoid spoiling the deduction process.
 
 ## TRACKS
 
