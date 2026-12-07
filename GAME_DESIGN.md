@@ -79,6 +79,23 @@ Each track has a unique combination of three clues.
    - **Pocket Notebook:** "Sarah left her preservation sleeve at the office. Remind her to get it next time."
    - **Desk Calendar:** "Remind Sarah to get her preservation sleeve."
 
+### OBJECT CATEGORIES
+
+- **Track clues (3):** Objects associated with the target LIS track.
+- **Distractor clue (1):** An object unrelated to the target track, explained by a context clue.
+- **Context clue object (1):** Contains the message explaining the distractor.
+- **Unrelated objects:** Random environmental objects with no investigative significance.
+
+### SPECIAL OBJECTS
+
+Special objects are context clue objects without their context clue messages. They are added to the random unrelated object pool and are not guaranteed to appear in every investigation.
+
+The three possible context clue objects are:
+
+1. Phone message
+2. Pocket notebook
+3. Desk calendar
+
 ## ENDING MESSAGE
 
 Once the investigation is completed, the game presents its central message:
