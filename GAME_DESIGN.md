@@ -91,3 +91,13 @@ Each track has a unique combination of three clues.
    - **Phone Message:** "I left my preservation sleeve at your office. I'll get it when I visit again."
    - **Pocket Notebook:** "Sarah left her preservation sleeve at the office. Remind her to get it next time."
    - **Desk Calendar:** "Remind Sarah to get her preservation sleeve."
+
+## ENDING MESSAGE
+
+Once the investigation is completed, the game presents its central message:
+
+**LIS is more than the traditional idea of librarianship.**
+
+The six tracks represented in the game demonstrate the different fields and areas of work within Library and Information Science. The objects used as evidence symbolize how information work exists in different contexts, not just in libraries.
+
+The ending should leave players with a broader understanding of the different fields within LIS.
