@@ -127,14 +127,15 @@ The ending should leave players with a broader understanding of the different fi
 
 ## Properties
 
-| Property   | Type                      | Description                                                           |
-| ---------- | ------------------------- | --------------------------------------------------------------------- |
-| `label`    | String                    | Name displayed when the player interacts with the prop.               |
-| `type`     | String                    | Determines the prop's category: `environment`, `track`, or `context`. |
-| `amount`   | Integer                   | Maximum number of instances to spawn.                                 |
-| `locators` | String or list of strings | Names of the locator collections where the prop can spawn.            |
-| `tracks`   | String or list of strings | LIS tracks associated with a track prop.                              |
-| `variant`  | String                    | Identifies the context prop variant.                                  |
+| Property   | Type                      | Description                                                               |
+| ---------- | ------------------------- | ------------------------------------------------------------------------- |
+| `label`    | String                    | Name displayed when the player interacts with the prop.                   |
+| `type`     | String                    | Determines the prop's category: `environment`, `track`, or `context`.     |
+| `amount`   | Integer                   | Maximum number of instances to spawn.                                     |
+| `locators` | String or list of strings | Names of the locator collections where the prop can spawn.                |
+| `tracks`   | String or list of strings | LIS tracks associated with a track prop.                                  |
+| `variant`  | String                    | Identifies the context prop variant.                                      |
+| `parent`   | String                    | Name of the parent context prop whose shared properties the variant uses. |
 
 ### Prop Types
 
@@ -155,7 +156,12 @@ Context props have a base variant and variants corresponding to each track clue 
 
 The base variant contains no context clue message. The other variants contain a message corresponding to the named clue object.
 
-Context variants can share their parent prop's common properties, such as `label`, `type`, `amount`, and `locators`.
+Each context prop has shared properties: `label`, `type`, `amount`, and `locators`. These are defined on the parent context prop rather than repeated on every variant object.
+
+Each variant object has two properties:
+
+- `variant`: Identifies the variant.
+- `parent`: Identifies the parent context prop from which it inherits its shared properties.
 
 ## SPAWNING RULES
 
