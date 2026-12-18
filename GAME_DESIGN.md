@@ -124,3 +124,72 @@ Once the investigation is completed, the game presents its central message:
 The six tracks represented in the game demonstrate the different fields and areas of work within Library and Information Science. The objects used as evidence symbolize how information work exists in different contexts, not just in libraries.
 
 The ending should leave players with a broader understanding of the different fields within LIS.
+
+## Properties
+
+| Property   | Type                      | Description                                                           |
+| ---------- | ------------------------- | --------------------------------------------------------------------- |
+| `label`    | String                    | Name displayed when the player interacts with the prop.               |
+| `type`     | String                    | Determines the prop's category: `environment`, `track`, or `context`. |
+| `amount`   | Integer                   | Maximum number of instances to spawn.                                 |
+| `locators` | String or list of strings | Names of the locator collections where the prop can spawn.            |
+| `tracks`   | String or list of strings | LIS tracks associated with a track prop.                              |
+| `variant`  | String                    | Identifies the context prop variant.                                  |
+
+### Prop Types
+
+- **environment:** Ordinary environmental props with no investigative significance.
+- **track:** Clue objects associated with one or more LIS tracks.
+- **context:** Context clue objects that may contain a message explaining why a distractor is present.
+
+### Context Variants
+
+Context props have a base variant and variants corresponding to each track clue object:
+
+- `base`
+- `Ledger`
+- `Audit Trail`
+- `Statistical Report`
+- `Membership Agreement`
+- `Preservation Sleeve`
+
+The base variant contains no context clue message. The other variants contain a message corresponding to the named clue object.
+
+Context variants can share their parent prop's common properties, such as `label`, `type`, `amount`, and `locators`.
+
+## SPAWNING RULES
+
+Spawning uses locator objects to determine where props can appear. Once a locator is selected, it is removed from the available locator pool so it cannot be selected again.
+
+### Investigation Setup
+
+1. Randomly select the target LIS track.
+2. Spawn the three track clue objects associated with the selected track.
+   - Select an available locator for each object.
+   - Remove each selected locator from its pool.
+3. Select one of the two remaining clue objects as the distractor.
+4. Spawn the distractor at an available track clue locator.
+   - Remove the selected locator from its pool.
+5. Select a context prop variant corresponding to the distractor.
+6. Spawn that context prop with its message at an available locator.
+   - Remove the selected locator from its pool.
+7. For each of the other two context props, randomly decide whether its base variant will spawn.
+   - If selected, spawn the base variant at an available locator.
+   - Remove the selected locator from its pool.
+
+### Environment Spawning
+
+1. Spawn environment props using their `amount` and `locators` properties.
+2. Select an available locator for each instance.
+3. Remove each selected locator from its pool.
+4. Repeat until the requested amount is reached or no available locators remain.
+
+### Spawning Rules
+
+- A locator can only be used once during an investigation.
+- If there are fewer available locators than the requested amount, spawn only as many instances as there are available locators.
+- Props may use multiple locator collections.
+- The selected locator must be removed from every applicable pool to prevent it from being used again.
+- Only one context prop with a message is guaranteed to spawn per investigation.
+- The other two context props use their base variants and may or may not appear as unrelated objects.
+- Unrelated objects have no investigative significance.
