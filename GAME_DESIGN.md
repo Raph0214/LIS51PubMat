@@ -36,6 +36,12 @@ Dragging with the mouse or a finger controls the view from a fixed position. Hor
 
 The cursor targets props for highlighting. Clicking, tapping, or pressing E inspects the targeted prop and displays its label. Inspection keeps the office visible in the blurred background. Close or press Escape to return to the office.
 
+### Journal interface
+
+Press J or use the Journal button to open and close the journal. Escape and the Close button also close it. Journal shortcuts are inactive while typing in a text field or inspecting an object.
+
+The Evidence tab lists the five possible clue objects with illustrations and an unmarked status. The Tracks tab lists all six LIS tracks with an unmarked status. Statuses are read only for now. The notebook layout adapts to smaller screens.
+
 ## CLUE SYSTEM
 
 The game uses a shared pool of five physical objects as potential track clues. Each object is associated with multiple LIS tracks. Players must examine the combination of evidence to identify the target's track.

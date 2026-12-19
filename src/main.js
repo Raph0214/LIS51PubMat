@@ -1,4 +1,5 @@
 import './style.css';
+import './journal/journal.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { inspectScene } from './scene/metadata.js';
@@ -11,6 +12,7 @@ import { createInteraction } from './interaction/index.js';
 import { createPropCatalog } from './props/catalog.js';
 import { readContextMessages } from './props/messages.js';
 import { createPropManager } from './props/manager.js';
+import { createJournal } from './journal/index.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
@@ -28,6 +30,7 @@ camera.lookAt(0, 1.5, -1);
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
 let interaction;
+const journal = createJournal({ canOpen: () => !interaction || interaction.canOpenJournal() });
 
 function resize() {
   const width = window.innerWidth;
@@ -73,7 +76,10 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
       console.warn('Room probe unavailable; keeping sky lighting', error);
     }
   }
-  interaction = createInteraction({ root: gltf.scene, props: inspection.props, camera, canvas, scene, effects });
+  interaction = createInteraction({
+    root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
+    isJournalOpen: () => journal.isOpen,
+  });
   function startInvestigations(optionalChance) {
     const manager = createPropManager(gltf.scene, catalog, { optionalChance });
     const button = document.querySelector('#new-investigation');

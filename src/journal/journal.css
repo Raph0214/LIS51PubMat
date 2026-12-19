@@ -1,0 +1,207 @@
+#journal-ui {
+  width: min(920px, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0.5rem;
+  border: 1px solid #95704d;
+  border-radius: 12px;
+  background: #533b2c;
+  color: #352a20;
+  box-shadow: 0 16px 48px #100b0780, inset 0 0 0 2px #6f503a;
+  overflow: hidden;
+}
+
+#journal-ui::backdrop {
+  background: #1d2027a8;
+  backdrop-filter: blur(4px);
+}
+
+.journal-book {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  height: min(660px, calc(100dvh - 3.5rem));
+  min-height: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e9dbc1;
+}
+
+.journal-binding {
+  position: relative;
+  padding: 2rem 1.5rem;
+  background: linear-gradient(90deg, #d5bd98, #e9dbc1 91%, #bda47d);
+  border-right: 1px solid #b59a73;
+}
+
+.journal-binding::after {
+  content: "";
+  position: absolute;
+  top: 0.8rem;
+  bottom: 0.8rem;
+  right: -5px;
+  width: 10px;
+  background: radial-gradient(ellipse at center, #795c40 0 2px, #c8ad81 3px, transparent 4px) center top / 10px 28px repeat-y;
+  pointer-events: none;
+}
+
+.journal-kicker, .journal-subtitle, .journal-status, .journal-number {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+}
+
+.journal-kicker, .journal-subtitle {
+  margin: 0;
+  color: #74583d;
+}
+
+.journal-kicker {
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+#journal-title, .journal-page h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+}
+
+#journal-title {
+  margin: 0.5rem 0 2rem;
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.journal-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.journal-tabs button, #journal-close {
+  font: inherit;
+  cursor: pointer;
+  color: #473324;
+  border: 1px solid #a78b65;
+  border-radius: 5px;
+  background: #e8d6b7;
+}
+
+.journal-tabs button {
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+}
+
+.journal-tabs button[aria-selected="true"] {
+  background: #694a35;
+  color: #fff1d9;
+  border-color: #694a35;
+  box-shadow: inset 3px 0 #d7a961;
+}
+
+.journal-page {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  padding: 2rem 2.25rem;
+  background: repeating-linear-gradient(transparent 0 31px, #a77d4410 32px 33px), #f5ead4;
+}
+
+#journal-close {
+  position: sticky;
+  top: 0.75rem;
+  float: right;
+  z-index: 1;
+  margin: -1rem -1rem 0 0.5rem;
+  padding: 0.45rem 0.7rem;
+}
+
+#journal-close span {
+  font-size: 0.8em;
+  color: #74583d;
+}
+
+.journal-page h2 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.journal-subtitle {
+  margin-top: 0.25rem;
+}
+
+.journal-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  border-top: 1px solid #bba681;
+}
+
+.journal-entry {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid #c7b593;
+}
+
+.journal-icon {
+  width: 3rem;
+  height: 3rem;
+  color: #805737;
+}
+
+.journal-number {
+  color: #805737;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.2rem;
+}
+
+.journal-entry-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.journal-status {
+  color: #745f48;
+  border-bottom: 1px dashed #a58e6a;
+  padding: 0.25rem 0;
+}
+
+#journal-ui :focus-visible {
+  outline: 2px solid #80502c;
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  #journal-ui {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: 0.3rem;
+  }
+
+  .journal-book {
+    display: flex;
+    flex-direction: column;
+    height: min(660px, calc(100dvh - 1.75rem));
+  }
+
+  .journal-binding {
+    flex: none;
+    padding: 0.8rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid #b59a73;
+  }
+
+  .journal-binding::after { display: none; }
+  #journal-title { margin: 0.2rem 0 0.6rem; font-size: 1.4rem; }
+  .journal-tabs { flex-direction: row; }
+  .journal-tabs button { min-height: 44px; flex: 1; text-align: center; }
+  .journal-page { flex: 1; padding: 1rem; }
+  #journal-close { min-height: 44px; top: 0.5rem; margin: -0.4rem -0.4rem 0 0.5rem; }
+  .journal-page h2 { font-size: 1.45rem; }
+  .journal-entry { grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: 0.5rem; }
+  .journal-icon { width: 2.5rem; height: 2.5rem; }
+  .journal-entry-name { font-size: 1rem; }
+}

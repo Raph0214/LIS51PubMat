@@ -13,7 +13,10 @@
       <span class="mouse-hint">Drag to look · Click or press E to inspect</span>
       <span class="touch-hint">Drag to look · Tap to inspect</span>
     </div>
-    <button id="new-investigation" type="button" hidden>New investigation</button>
+    <nav id="office-actions" aria-label="Office controls">
+      <button id="journal-open" type="button" aria-haspopup="dialog">Journal <span>J</span></button>
+      <button id="new-investigation" type="button" hidden>New investigation</button>
+    </nav>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
       <header>
@@ -23,6 +26,33 @@
       <p><span class="mouse-hint">Drag to rotate · Scroll to zoom</span><span class="touch-hint">Drag to rotate · Pinch to zoom</span></p>
       <p id="inspection-message" hidden></p>
     </section>
+    <dialog id="journal-ui" aria-labelledby="journal-title">
+      <div class="journal-book">
+        <aside class="journal-binding">
+          <div class="journal-heading">
+            <p class="journal-kicker">Office records</p>
+            <h1 id="journal-title">Investigation journal</h1>
+          </div>
+          <div class="journal-tabs" role="tablist" aria-label="Journal sections">
+            <button id="evidence-tab" type="button" role="tab" aria-selected="true" aria-controls="evidence-panel">Evidence</button>
+            <button id="tracks-tab" type="button" role="tab" aria-selected="false" aria-controls="tracks-panel" tabindex="-1">Tracks</button>
+          </div>
+        </aside>
+        <div class="journal-page">
+          <button id="journal-close" type="button">Close <span>Esc</span></button>
+          <section id="evidence-panel" role="tabpanel" aria-labelledby="evidence-tab" tabindex="0">
+            <h2>Evidence</h2>
+            <p class="journal-subtitle">Possible clue objects</p>
+            <ul id="journal-evidence" class="journal-list"></ul>
+          </section>
+          <section id="tracks-panel" role="tabpanel" aria-labelledby="tracks-tab" tabindex="0" hidden>
+            <h2>Tracks</h2>
+            <p class="journal-subtitle">Library and Information Science</p>
+            <ul id="journal-tracks" class="journal-list"></ul>
+          </section>
+        </div>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -3,7 +3,9 @@ import { createTargeting } from './targeting.js';
 import { createInspection } from './inspection.js';
 import { Vector2 } from 'three';
 
-export function createInteraction({ root, props, camera, canvas, scene, effects, inspectionFactory = createInspection }) {
+export function createInteraction({
+  root, props, camera, canvas, scene, effects, inspectionFactory = createInspection, isJournalOpen = () => false,
+}) {
   const look = createCameraLook(camera);
   const targeting = createTargeting(root, props);
   const overlay = document.querySelector('#inspection-ui');
@@ -11,6 +13,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
   const title = document.querySelector('#inspection-title');
   const hint = document.querySelector('#control-hint');
   const resetButton = document.querySelector('#new-investigation');
+  const journalButton = document.querySelector('#journal-open');
   const message = document.querySelector('#inspection-message');
   let target = null;
   let inspection = null;
@@ -43,6 +46,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     message.hidden = !message.textContent;
     overlay.hidden = false;
     hint.hidden = resetButton.hidden = true;
+    if (journalButton) journalButton.hidden = true;
     document.querySelector('#close-inspection').focus();
   }
 
@@ -52,6 +56,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     inspection = null;
     overlay.hidden = true;
     hint.hidden = resetButton.hidden = false;
+    if (journalButton) journalButton.hidden = false;
     look.setEnabled(true);
     canvas.focus();
   }
@@ -109,7 +114,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
   });
   document.querySelector('#close-inspection').addEventListener('click', close);
   window.addEventListener('keydown', (event) => {
-    if (event.repeat) return;
+    if (event.repeat || isJournalOpen()) return;
     if (inspection && event.key === 'Escape') {
       event.preventDefault();
       close();
@@ -119,6 +124,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     }
   });
   return {
+    canOpenJournal() { return !inspection && !gesture; },
     update(delta) {
       if (inspection) {
         inspection.render();

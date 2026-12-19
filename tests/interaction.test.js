@@ -75,9 +75,11 @@ test('hover highlights without a label and inspection shows the label until clos
     const camera = new THREE.PerspectiveCamera(90, 1);
     let highlighted;
     let disposed = false;
+    let journalOpen = false;
     const interaction = createInteraction({
       root, props: new Map(), camera, canvas, scene: new THREE.Scene(),
       effects: { highlight: (object) => { highlighted = object; } },
+      isJournalOpen: () => journalOpen,
       inspectionFactory: () => ({ render() {}, dispose() { disposed = true; } }),
     });
     canvas.emit('pointermove', { clientX: 50, clientY: 50 });
@@ -89,6 +91,10 @@ test('hover highlights without a label and inspection shows the label until clos
     outline.dispose();
     assert.equal(elements.get('#inspection-ui').hidden, true);
     assert.equal(elements.get('#inspection-title').textContent, '');
+    journalOpen = true;
+    globalThis.window.emit('keydown', { key: 'e' });
+    assert.equal(elements.get('#inspection-ui').hidden, true);
+    journalOpen = false;
     globalThis.window.emit('keydown', { key: 'e' });
     assert.equal(elements.get('#inspection-title').textContent, 'Ledger');
     assert.equal(elements.get('#inspection-ui').hidden, false);
