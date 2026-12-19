@@ -37,6 +37,10 @@
             <button id="evidence-tab" type="button" role="tab" aria-selected="true" aria-controls="evidence-panel">Evidence</button>
             <button id="tracks-tab" type="button" role="tab" aria-selected="false" aria-controls="tracks-panel" tabindex="-1">Tracks</button>
           </div>
+          <div id="journal-submit-controls">
+            <button id="submit-answer" class="journal-action" type="button">Submit Answer</button>
+            <p id="submission-feedback" class="submission-feedback" role="alert"></p>
+          </div>
         </aside>
         <div class="journal-page">
           <button id="journal-close" type="button">Close <span>Esc</span></button>
@@ -50,6 +54,12 @@
             <p class="journal-subtitle">Library and Information Science</p>
             <p id="track-summary" class="track-summary" role="status"></p>
             <ul id="journal-tracks" class="journal-list"></ul>
+          </section>
+          <section id="journal-result" hidden aria-labelledby="result-title">
+            <p class="journal-subtitle">Investigation complete</p>
+            <h2 id="result-title" tabindex="-1"></h2>
+            <p id="result-message"></p>
+            <button id="result-new-investigation" class="journal-action" type="button">New investigation</button>
           </section>
         </div>
       </div>

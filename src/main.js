@@ -13,6 +13,7 @@ import { createPropCatalog } from './props/catalog.js';
 import { readContextMessages } from './props/messages.js';
 import { createPropManager } from './props/manager.js';
 import { createJournal } from './journal/index.js';
+import { createInvestigationSession } from './investigation/session.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
@@ -30,7 +31,13 @@ camera.lookAt(0, 1.5, -1);
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
 let interaction;
-const journal = createJournal({ design, canOpen: () => !interaction || interaction.canOpenJournal() });
+let resetInvestigation = () => false;
+const session = createInvestigationSession();
+const journal = createJournal({
+  design, session,
+  canOpen: () => !interaction || interaction.canOpenJournal(),
+  onNewInvestigation: () => resetInvestigation(),
+});
 
 function resize() {
   const width = window.innerWidth;
@@ -79,24 +86,29 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   interaction = createInteraction({
     root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
     isJournalOpen: () => journal.isOpen,
+    isInvestigationComplete: () => session.completed,
   });
   function startInvestigations(optionalChance) {
     const manager = createPropManager(gltf.scene, catalog, { optionalChance });
     const button = document.querySelector('#new-investigation');
     function reset() {
       try {
-        manager.reset();
+        const investigation = manager.reset();
+        session.start(investigation.targetTrack);
         journal.resetEvidence();
         interaction.clearTarget();
         interaction.refreshTargets();
         renderer.shadowMap.needsUpdate = true;
         status.hidden = true;
+        return true;
       } catch (error) {
         console.error('Investigation could not be generated', error);
         status.textContent = 'The investigation could not be generated. Check the console for details.';
         status.hidden = false;
+        return false;
       }
     }
+    resetInvestigation = reset;
     reset();
     button.addEventListener('click', reset);
     button.hidden = false;

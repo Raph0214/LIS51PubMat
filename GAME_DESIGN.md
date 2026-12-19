@@ -46,6 +46,10 @@ Inspecting a clue leaves its status unchanged. Evidence decisions persist while 
 
 The Tracks tab shows each track as Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Crossed Off clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation. Conflicting decisions can eliminate every track. The journal displays that outcome and leaves the evidence unchanged.
 
+Players can select any track, including an eliminated track, and change their selection before submitting. Selection leaves evidence and deductions unchanged. Submit Answer requires a selection and can be used at any point.
+
+Submission compares the selected track with the investigation target. A correct answer shows a success result. An incorrect answer ends the investigation without revealing the target. Completed investigations lock interaction and offer a new investigation, which resets the journal and generates fresh clues.
+
 ## CLUE SYSTEM
 
 The game uses a shared pool of five physical objects as potential track clues. Each object is associated with multiple LIS tracks. Players must examine the combination of evidence to identify the target's track.

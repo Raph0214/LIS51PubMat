@@ -8,6 +8,7 @@ import { readContextMessages } from '../src/props/messages.js';
 import { createLocatorPools } from '../src/props/locators.js';
 import { planInvestigation } from '../src/props/investigation.js';
 import { createPropManager } from '../src/props/manager.js';
+import { createInvestigationSession } from '../src/investigation/session.js';
 
 function loadCatalog() {
   const binary = fs.readFileSync(new URL('../public/assets/game.glb', import.meta.url));
@@ -106,4 +107,22 @@ test('reset replaces instances and keeps templates intact', () => {
     const position = group.children[index].getWorldPosition(new THREE.Vector3());
     assert.ok(position.distanceTo(locator.getWorldPosition(new THREE.Vector3())) < 1e-6);
   }
+});
+
+test('new sessions use the existing randomized investigation reset', () => {
+  const { root, catalog } = loadCatalog();
+  const manager = createPropManager(root, catalog, { random: seededRandom(41), optionalChance: 0.5 });
+  const session = createInvestigationSession();
+  const seen = new Set();
+  for (let i = 0; i < 50; i++) {
+    const plan = manager.reset();
+    seen.add(plan.targetTrack);
+    session.start(plan.targetTrack);
+    assert.equal(session.selected, null);
+    assert.equal(session.completed, false);
+    session.select(plan.targetTrack);
+    assert.deepEqual(session.submit(), { result: 'success' });
+    assert.equal(root.getObjectByName('Investigation props').children.length, plan.instances.length);
+  }
+  assert.equal(seen.size, 6);
 });

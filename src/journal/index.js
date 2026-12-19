@@ -1,5 +1,6 @@
 import { createEvidenceStatuses, EVIDENCE_NAMES, EVIDENCE_STATUSES } from './evidence.js';
 import { readClueMatrix, deduceTracks } from './deduction.js';
+import { TRACKS } from '../props/catalog.js';
 
 const drawings = [
   '<path d="M12 9h27v36H14a4 4 0 0 1-4-4V13a4 4 0 0 1 2-4Z"/><path d="M16 9v32m-6 0h29m-18-22h12m-12 5h9"/>',
@@ -23,10 +24,13 @@ function renderEvidence(statuses) {
   }).join('');
 }
 
-function renderTracks(tracks) {
+function renderTracks(tracks, selected) {
   return tracks.map(({ name, status }, index) => `<li class="journal-entry track-entry" data-track-status="${status}">
-    <span class="journal-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-    <span class="journal-entry-name">${name}</span><span class="journal-status">${status === 'possible' ? 'Possible' : 'Eliminated'}</span>
+    <button class="track-choice" type="button" data-track-index="${index}" aria-pressed="${name === selected}">
+      <span class="journal-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+      <span class="journal-entry-name">${name}</span><span class="journal-status">${status === 'possible' ? 'Possible' : 'Eliminated'}</span>
+      <span class="choice-label" aria-hidden="true">${name === selected ? 'Selected' : 'Select'}</span>
+    </button>
   </li>`).join('');
 }
 
@@ -34,7 +38,9 @@ function isTextInput(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
 }
 
-export function createJournal({ design, canOpen = () => true, document: doc = document, window: win = window } = {}) {
+export function createJournal({
+  design, session, onNewInvestigation, canOpen = () => true, document: doc = document, window: win = window,
+} = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const openButton = doc.querySelector('#journal-open');
   const closeButton = doc.querySelector('#journal-close');
@@ -45,20 +51,42 @@ export function createJournal({ design, canOpen = () => true, document: doc = do
   const evidenceList = doc.querySelector('#journal-evidence');
   const tracksList = doc.querySelector('#journal-tracks');
   const trackSummary = doc.querySelector('#track-summary');
+  const submitControls = doc.querySelector('#journal-submit-controls');
+  const submitButton = doc.querySelector('#submit-answer');
+  const feedback = doc.querySelector('#submission-feedback');
+  const resultPanel = doc.querySelector('#journal-result');
+  const resultTitle = doc.querySelector('#result-title');
+  const resultMessage = doc.querySelector('#result-message');
+  const tabList = doc.querySelector('.journal-tabs');
   evidenceList.innerHTML = renderEvidence(statuses);
   function updateTracks() {
     const tracks = deduceTracks(matrix, statuses);
     const possible = tracks.filter((track) => track.status === 'possible').length;
-    tracksList.innerHTML = renderTracks(tracks);
+    tracksList.innerHTML = renderTracks(tracks, session.selected);
     trackSummary.textContent = possible === 0
       ? 'No tracks match your evidence decisions.'
       : `${possible} of ${tracks.length} tracks possible.`;
+  }
+  function updateCompletion() {
+    const completed = session.completed;
+    tabList.hidden = submitControls.hidden = completed;
+    resultPanel.hidden = !completed;
+    if (completed) {
+      for (const panel of panels) panel.hidden = true;
+      resultTitle.textContent = session.result === 'success' ? 'Answer correct' : 'Answer incorrect';
+      resultMessage.textContent = session.result === 'success'
+        ? 'Investigation solved. LIS is more than the traditional idea of librarianship.'
+        : 'The investigation has ended.';
+    } else {
+      panels.forEach((panel, index) => { panel.hidden = index !== activeTab; });
+    }
   }
   updateTracks();
   let activeTab = 0;
   let previousFocus;
 
   evidenceList.addEventListener('click', (event) => {
+    if (session.completed) return;
     const button = event.target.closest('button[data-status]');
     if (!button || !evidenceList.contains(button)) return;
     const row = button.closest('[data-evidence]');
@@ -70,6 +98,29 @@ export function createJournal({ design, canOpen = () => true, document: doc = do
       action.setAttribute('aria-pressed', String(action.dataset.status === status));
     }
     updateTracks();
+  });
+
+  tracksList.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-track-index]');
+    if (!button || !tracksList.contains(button)) return;
+    const track = TRACKS[Number(button.dataset.trackIndex)];
+    if (!session.select(track)) return;
+    feedback.textContent = '';
+    for (const choice of tracksList.querySelectorAll('button[data-track-index]')) {
+      const selected = TRACKS[Number(choice.dataset.trackIndex)] === session.selected;
+      choice.setAttribute('aria-pressed', String(selected));
+      choice.querySelector('.choice-label').textContent = selected ? 'Selected' : 'Select';
+    }
+  });
+  submitButton.addEventListener('click', () => {
+    const outcome = session.submit();
+    feedback.textContent = outcome.error ?? '';
+    if (!outcome.result) return;
+    updateCompletion();
+    resultTitle.focus();
+  });
+  doc.querySelector('#result-new-investigation').addEventListener('click', () => {
+    if (onNewInvestigation?.()) close();
   });
 
   function selectTab(index, focus = false) {
@@ -86,7 +137,8 @@ export function createJournal({ design, canOpen = () => true, document: doc = do
     if (dialog.open || !canOpen()) return;
     previousFocus = doc.activeElement;
     dialog.showModal();
-    tabs[activeTab].focus();
+    if (session.completed) resultTitle.focus();
+    else tabs[activeTab].focus();
   }
 
   function close() {
@@ -122,8 +174,12 @@ export function createJournal({ design, canOpen = () => true, document: doc = do
     get isOpen() { return dialog.open; },
     resetEvidence() {
       statuses.reset();
+      activeTab = 0;
+      selectTab(0);
+      feedback.textContent = '';
       evidenceList.innerHTML = renderEvidence(statuses);
       updateTracks();
+      updateCompletion();
     },
   };
 }

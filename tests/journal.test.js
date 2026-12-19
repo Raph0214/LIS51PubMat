@@ -5,10 +5,14 @@ import { createJournal as createJournalInterface } from '../src/journal/index.js
 import { EVIDENCE_NAMES, createEvidenceStatuses } from '../src/journal/evidence.js';
 import { createInteraction } from '../src/interaction/index.js';
 import * as THREE from 'three';
+import { createInvestigationSession } from '../src/investigation/session.js';
+import { TRACKS } from '../src/props/catalog.js';
 
 const design = readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
 function createJournal(options) {
-  return createJournalInterface({ design, ...options });
+  const session = createInvestigationSession();
+  session.start(TRACKS[0]);
+  return createJournalInterface({ design, session, ...options });
 }
 
 function journalFixture() {
@@ -89,6 +93,78 @@ function evidenceControls(get) {
   };
 }
 
+function trackControls(get) {
+  const list = get('#journal-tracks');
+  const choices = [...list.innerHTML.matchAll(/data-track-index="(\d+)" aria-pressed="([^"]+)"/g)].map((match) => {
+    const label = { textContent: '' };
+    return {
+      dataset: { trackIndex: match[1] }, pressed: match[2],
+      closest() { return this; },
+      setAttribute(_name, value) { this.pressed = value; },
+      querySelector: () => label,
+    };
+  });
+  list.contains = (choice) => choices.includes(choice);
+  list.querySelectorAll = () => choices;
+  return { choices, choose(index) { list.emit('click', { target: choices[index] }); } };
+}
+
+test('track selection, submission and completion use the session independently of deductions', () => {
+  const { doc, win, get } = journalFixture();
+  const session = createInvestigationSession();
+  session.start(TRACKS[0]);
+  let journal;
+  journal = createJournal({ document: doc, window: win, session, onNewInvestigation() {
+    session.start(TRACKS[1]);
+    journal.resetEvidence();
+    return true;
+  } });
+  const evidence = evidenceControls(get);
+  evidence.choose(0, 'confirmed');
+  const originalResults = get('#journal-tracks').innerHTML;
+  assert.equal((originalResults.match(/data-track-status="eliminated"/g) ?? []).length, 2);
+  const tracks = trackControls(get);
+  get('#journal-open').emit('click');
+  get('#submit-answer').emit('click');
+  assert.equal(session.completed, false);
+  assert.match(get('#submission-feedback').textContent, /Select a track/);
+  for (let index = 0; index < TRACKS.length; index++) {
+    tracks.choose(index);
+    assert.equal(session.selected, TRACKS[index]);
+    assert.equal(tracks.choices.filter((choice) => choice.pressed === 'true').length, 1);
+  }
+  assert.equal(get('#journal-tracks').innerHTML, originalResults);
+  tracks.choose(0);
+  get('#submit-answer').emit('click');
+  assert.equal(session.result, 'success');
+  assert.equal(get('#result-title').textContent, 'Answer correct');
+  assert.equal(get('#journal-result').hidden, false);
+  evidence.choose(1, 'crossed-off');
+  tracks.choose(5);
+  assert.equal(session.selected, TRACKS[0]);
+  assert.equal(evidence.rows[1].status.textContent, 'Unmarked');
+  get('#result-new-investigation').emit('click');
+  assert.equal(session.completed, false);
+  assert.equal(session.selected, null);
+  assert.equal(journal.isOpen, false);
+  assert.equal(get('#track-summary').textContent, '6 of 6 tracks possible.');
+  assert.deepEqual(evidenceControls(get).rows.map((row) => row.status.textContent), Array(5).fill('Unmarked'));
+});
+
+test('incorrect submission shows no target or explanation', () => {
+  const { doc, win, get } = journalFixture();
+  const session = createInvestigationSession();
+  session.start(TRACKS[3]);
+  createJournal({ document: doc, window: win, session });
+  const tracks = trackControls(get);
+  tracks.choose(0);
+  get('#submit-answer').emit('click');
+  assert.equal(session.result, 'incorrect');
+  assert.equal(get('#result-title').textContent, 'Answer incorrect');
+  assert.equal(get('#result-message').textContent, 'The investigation has ended.');
+  assert.ok(!get('#result-message').textContent.includes(TRACKS[3]));
+});
+
 test('manual decisions stay independent and survive tabs and reopening until reset', () => {
   const { doc, win, get } = journalFixture();
   const journal = createJournal({ document: doc, window: win });
@@ -157,12 +233,20 @@ test('inspecting a clue leaves journal decisions unchanged', () => {
     clue.userData = { type: 'track', label: 'A ledger' };
     root.add(clue);
     const canvas = get('#office');
+    let completed = true;
     const interaction = createInteraction({
       root, props: new Map(), camera: new THREE.PerspectiveCamera(90, 1), canvas,
       scene: new THREE.Scene(), effects: { highlight() {} },
+      isInvestigationComplete: () => completed,
       inspectionFactory: () => ({ render() {}, dispose() {} }),
     });
     const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 50 };
+    get('#inspection-ui').hidden = true;
+    canvas.emit('pointerdown', pointer);
+    canvas.emit('pointerup', pointer);
+    win.emit('keydown', { key: 'e' });
+    assert.equal(get('#inspection-ui').hidden, true);
+    completed = false;
     canvas.emit('pointermove', pointer);
     interaction.update(0.04);
     canvas.emit('pointerdown', pointer);
