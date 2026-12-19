@@ -24,7 +24,7 @@ export function restoreMaterialMaps(root, assetBase) {
       map.colorSpace = THREE.NoColorSpace;
       map.wrapS = map.wrapT = THREE.RepeatWrapping;
       for (const material of metals) material.metalnessMap = map;
-  }).catch((error) => console.error('Metalness map could not be loaded', error));
+  });
 }
 
 function restoreBlenderColorAdjustments(material) {

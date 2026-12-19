@@ -74,14 +74,14 @@
   border-radius: 3px;
   font-size: 1rem;
 }
-.evidence-actions button:first-child { font-size: 0.75rem; }
 .evidence-actions button[aria-pressed="true"], .track-choice[aria-pressed="true"] {
   background: #d9ddc9;
   border-color: #777e60;
 }
-.evidence-actions button:first-child[aria-pressed="true"] {
-  background: transparent;
-  border-color: #b9b6a9;
+.evidence-actions button[data-status="eliminated"], .evidence-entry[data-mark="eliminated"] .evidence-mark { color: #974b42; }
+.evidence-actions button[data-status="eliminated"][aria-pressed="true"] {
+  background: #ead8d1;
+  border-color: #a15c50;
 }
 .track-choice {
   display: flex;

@@ -14,6 +14,11 @@ export function createCameraLook(camera) {
 
   return {
     setEnabled(value) { enabled = value; },
+    reset() {
+      rotation.copy(initial);
+      camera.quaternion.setFromEuler(rotation);
+      enabled = true;
+    },
     resize() {
       const limit = horizontalLookLimit(camera);
       rotation.y = THREE.MathUtils.clamp(rotation.y, initial.y - limit, initial.y + limit);

@@ -1,4 +1,4 @@
-export function createMenus({ document: doc = document, window: win = window, canPause, onPause, onRestart, onMenu }) {
+export function createMenus({ document: doc = document, window: win = window, canPause, onPause, onRestart, onMenu, onAbout }) {
   const main = doc.querySelector('#main-menu');
   const play = doc.querySelector('#play-game');
   const pause = doc.querySelector('#pause-menu');
@@ -55,6 +55,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
     }
   }
   play.addEventListener('click', () => startGame?.());
+  doc.querySelector('#about-game').addEventListener('click', () => { main.hidden = true; onAbout?.(); });
   doc.querySelector('#pause-open').addEventListener('click', openPause);
   pause.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');

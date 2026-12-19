@@ -7,7 +7,7 @@
   pointer-events: none;
   background: linear-gradient(90deg, #15161375, transparent 55%);
 }
-#play-game, #pause-options button, #pause-details button {
+#play-game, #about-game, #pause-options button, #pause-details button {
   display: block;
   padding: 0.35rem 0;
   border: 0;
@@ -16,16 +16,20 @@
   text-align: left;
   font: 500 clamp(1.7rem, 3vw, 2.5rem)/1.15 var(--serif);
 }
-#play-game {
-  position: absolute;
-  top: 18%;
-  left: 9%;
+#main-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18vh 0 0 9%;
+}
+#play-game, #about-game {
+  position: static;
   pointer-events: auto;
   min-width: 5rem;
   min-height: 44px;
 }
 #play-game:disabled { opacity: 0.55; cursor: wait; }
-#play-game:hover:not(:disabled), #pause-options button:hover, #pause-details button:hover { color: #d0d2b1; }
+#play-game:hover:not(:disabled), #about-game:hover, #pause-options button:hover, #pause-details button:hover { color: #d0d2b1; }
 #pause-menu { background: #16171425; backdrop-filter: blur(5px); }
 body:has(#pause-menu:not([hidden])) #office-actions { visibility: hidden; }
 .pause-panel {
@@ -39,7 +43,7 @@ body:has(#pause-menu:not([hidden])) #office-actions { visibility: hidden; }
 #pause-details h2 { font: 500 2rem/1.1 var(--serif); margin: 0 0 1rem; }
 #pause-details p { color: var(--muted); line-height: 1.5; }
 @media (max-width: 700px) {
-  #play-game { top: 15%; left: 8%; }
+  #main-menu { padding: 15vh 0 0 8%; }
   .pause-panel { width: min(70%, 24rem); padding: 12vh 1rem 1.5rem 1.25rem; }
   #pause-options button, #pause-details button { min-height: 44px; }
 }

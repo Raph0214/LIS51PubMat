@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { registerEnvironmentSource } from './environment.js';
 
 // Values read from game.blend. Positions and rotations are in glTF coordinates.
 const areaLights = [
@@ -50,6 +51,7 @@ export function configureLighting(renderer, scene, assetBase) {
     scene.environment = texture;
     scene.environmentIntensity = 0.75;
     scene.environmentRotation.y = Math.PI;
+    registerEnvironmentSource(scene, texture, scene.environmentIntensity, scene.environmentRotation);
     // Blender's world is visible through the windows (film transparent is off).
     scene.background = texture;
     scene.backgroundIntensity = 0.75;

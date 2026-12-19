@@ -15,7 +15,8 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
 #office { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-#status { position: absolute; top: 1rem; left: 1rem; padding: 0.5rem; color: var(--paper); background: var(--ink); }
+body:not(.scene-ready) #office { visibility: hidden; }
+#status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 85%; color: var(--muted); text-align: center; }
 
 #office-actions {
   position: absolute;
@@ -36,6 +37,12 @@ button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
   font-size: 0.85rem;
 }
 #pause-open span, #close-inspection span { color: var(--muted); margin-left: 0.3rem; }
+#pause-open {
+  left: max(1rem, env(safe-area-inset-left));
+  right: auto;
+  background: transparent;
+  padding-left: 0;
+}
 #journal-open {
   position: absolute;
   bottom: -29px;
@@ -55,32 +62,23 @@ button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
 #journal-open span { color: var(--muted); margin-left: 0.3rem; }
 
 @media (pointer: fine) {
-  #office { cursor: none; }
+  html, body, canvas, button {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='3' fill='%23eeeae0' stroke='%23363730'/%3E%3C/svg%3E") 8 8, auto;
+  }
+  button:hover, #office.over-prop {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='3' fill='%23eeeae0'/%3E%3Ccircle cx='10' cy='10' r='7' fill='none' stroke='%2385886a'/%3E%3C/svg%3E") 10 10, pointer;
+  }
 }
-#scene-cursor { position: fixed; z-index: 2; pointer-events: none; }
-.cursor-point {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 3px #000;
-  transform: translate(-50%, -50%);
-}
-.over-prop .cursor-point { outline: 1px solid var(--olive); outline-offset: 3px; }
-.cursor-prompt {
-  display: none;
-  position: absolute;
-  top: 14px;
-  left: 12px;
+#scene-cursor {
+  position: fixed;
+  z-index: 7;
+  pointer-events: none;
+  white-space: nowrap;
   white-space: nowrap;
   color: var(--paper);
   font-size: 0.78rem;
   text-shadow: 0 1px 3px #000, 0 1px 6px #000;
 }
-.show-prompt .cursor-prompt { display: block; }
-.prompt-left .cursor-prompt { left: auto; right: 12px; }
-.prompt-above .cursor-prompt { top: auto; bottom: 12px; }
 
 #inspection-ui {
   position: absolute;
@@ -91,20 +89,21 @@ button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
   pointer-events: none;
 }
 #inspection-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; touch-action: none; }
-#inspection-title {
+#inspection-heading {
   position: absolute;
-  top: max(8%, env(safe-area-inset-top));
+  top: max(9%, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   width: 65%;
-  margin: 0;
   text-align: center;
   color: var(--paper);
-  font: 500 clamp(1.5rem, 4vw, 2.5rem)/1.1 var(--serif);
   text-shadow: 0 1px 5px #000a;
 }
+#inspection-title { margin: 0; font: 500 clamp(1.5rem, 4vw, 2.5rem)/1.1 var(--serif); }
+#inspection-message { margin: 0.4rem 0 0; font: 1rem/1.4 var(--sans); }
 #close-inspection { pointer-events: auto; }
-#inspection-ui p {
+#inspection-ui .inspection-touch-hint {
+  display: none;
   position: absolute;
   bottom: 1rem;
   left: 50%;
@@ -116,13 +115,13 @@ button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
   font-size: 0.85rem;
   text-shadow: 0 1px 4px #000;
 }
-#inspection-ui #inspection-message { bottom: 3.5rem; line-height: 1.5; }
-.touch-hint { display: none; }
+body:has(#inspection-ui:not([hidden])) #office-actions { z-index: 4; }
+body:has(#inspection-ui:not([hidden])) #pause-open { display: none; }
+#journal-ui { z-index: 5; }
 @media (pointer: coarse) {
-  .mouse-hint { display: none; }
-  .touch-hint { display: inline; }
+  #inspection-ui .inspection-touch-hint { display: block; }
 }
 @media (max-width: 600px) {
-  #inspection-title { top: 15%; width: 90%; }
+  #inspection-heading { top: 13%; width: 90%; }
   #journal-open { width: 138px; }
 }

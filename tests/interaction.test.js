@@ -99,6 +99,7 @@ test('hover highlights without a label and inspection shows the label until clos
     globalThis.window.emit('keydown', { key: 'e' });
     assert.equal(elements.get('#inspection-title').textContent, 'Ledger');
     assert.equal(elements.get('#inspection-ui').hidden, false);
+    assert.equal(interaction.canOpenJournal(), true);
     assert.equal(highlighted, null);
     globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
     assert.equal(elements.get('#inspection-ui').hidden, true);
@@ -129,7 +130,7 @@ test('hover highlights without a label and inspection shows the label until clos
     canvas.emit('pointerdown', pointer('mouse', 50, 50));
     canvas.emit('pointerup', pointer('mouse', 50, 50));
     assert.equal(elements.get('#inspection-ui').hidden, false);
-    globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
+    interaction.closeInspection();
     assert.equal(elements.get('#inspection-ui').hidden, true);
     assert.equal(disposed, true);
     canvas.emit('pointerleave');

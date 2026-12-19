@@ -18,6 +18,7 @@ export function createPropManager(root, catalog, options) {
         ...object.userData,
         label: prop.label,
         type: prop.type,
+        inspectionRotation: template.getWorldQuaternion(new THREE.Quaternion()).toArray(),
         ...(message ? { inspectionMessage: message } : {}),
       };
       return { object, locator };

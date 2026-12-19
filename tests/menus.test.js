@@ -22,16 +22,22 @@ test('pause, controls, confirmations and menu preserve the current session until
   let restarts = 0;
   let returns = 0;
   let plays = 0;
+  let abouts = 0;
   let allowed = false;
   const menus = createMenus({
     document: { querySelector: get }, window: win, canPause: () => allowed,
     onRestart: () => { restarts++; return true; },
     onMenu: () => { returns++; menus.mainMenu(); },
+    onAbout: () => { abouts++; },
   });
   menus.bindPlay(() => { plays++; menus.game(); });
   const action = (name) => get('#pause-menu').emit('click', { target: { closest: () => ({ dataset: { action: name } }) } });
   const escape = () => win.emit('keydown', { key: 'Escape', preventDefault() {} });
   assert.equal(menus.isMenu, true);
+  get('#about-game').emit('click');
+  assert.equal(abouts, 1);
+  assert.equal(get('#main-menu').hidden, true);
+  menus.mainMenu();
   get('#play-game').emit('click');
   assert.equal(plays, 1);
   escape();

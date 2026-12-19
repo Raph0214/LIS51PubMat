@@ -28,7 +28,7 @@ test('menu, introduction, instructions and credits gate investigation access', (
     assert.equal(sequence.journalAvailable, false);
     sequence.advance();
   }
-  assert.equal(sequence.view.credits, true);
+  assert.equal(sequence.view.about, true);
   assert.equal(sequence.view.button, 'Return to Main Menu');
   sequence.mainMenu();
   assert.equal(sequence.phase, 'menu');
@@ -41,7 +41,7 @@ test('dialogue waits for loading and credits return to the menu', () => {
       if (!elements.has(selector)) {
         const listeners = new Map();
         elements.set(selector, {
-          open: false, hidden: false,
+          open: false, hidden: false, dataset: {},
           addEventListener(name, handler) { listeners.set(name, handler); },
           emit(name) { listeners.get(name)?.(); },
           showModal() { this.open = true; },
@@ -70,8 +70,24 @@ test('dialogue waits for loading and credits return to the menu', () => {
   assert.equal(began, 1);
   narrative.conclude();
   for (let i = 0; i < 3; i++) next.emit('click');
-  assert.equal(doc.querySelector('#narrative-credits').hidden, false);
+  assert.equal(doc.querySelector('#narrative-about').hidden, false);
   next.emit('click');
   assert.equal(returned, 1);
   assert.equal(narrative.phase, 'menu');
+});
+
+test('skip starts a fresh investigation and skips the conclusion to About', () => {
+  const sequence = createNarrativeSequence();
+  sequence.play();
+  sequence.advance();
+  assert.equal(sequence.skip(), 'investigation');
+  assert.equal(sequence.skip(), 'investigation');
+  assert.equal(sequence.conclude(), true);
+  assert.equal(sequence.skip(), 'about');
+  sequence.mainMenu();
+  sequence.play();
+  assert.equal(sequence.skip(), 'investigation');
+  assert.equal(sequence.fail(), true);
+  assert.equal(sequence.phase, 'failure');
+  assert.equal(sequence.view.retry, true);
 });

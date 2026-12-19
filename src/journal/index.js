@@ -9,15 +9,13 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onNewInvestigation, onCompleted, canOpen = () => true, document: doc = document, window: win = window,
+  design, session, onCompleted, onClose, canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const evidenceList = doc.querySelector('#journal-evidence');
   const tracksList = doc.querySelector('#journal-tracks');
   const summary = doc.querySelector('#track-summary');
   const feedback = doc.querySelector('#submission-feedback');
-  const resultPanel = doc.querySelector('#journal-result');
-  const title = doc.querySelector('#result-title');
   const statuses = createEvidenceStatuses();
   const matrix = readClueMatrix(design);
   let previousFocus;
@@ -25,11 +23,11 @@ export function createJournal({
   function updateEvidence() {
     evidenceList.innerHTML = EVIDENCE_NAMES.map((name, index) => {
       const current = statuses.get(name);
-      const actions = EVIDENCE_STATUSES.map(({ value, label }) =>
+      const actions = EVIDENCE_STATUSES.filter(({ value }) => value !== 'unmarked').map(({ value, label }) =>
         '<button type="button" data-status="' + value + '" aria-label="' + label + ': ' + name
         + '" title="' + label + '" aria-pressed="' + (current === value) + '">'
-        + (marks[value] || 'Clear') + '</button>').join('');
-      return '<li class="evidence-entry" data-evidence="' + index + '"><span class="entry-name">' + name
+        + marks[value] + '</button>').join('');
+      return '<li class="evidence-entry" data-mark="' + current + '" data-evidence="' + index + '"><span class="entry-name">' + name
         + '</span><span class="evidence-mark" aria-live="polite">'
         + EVIDENCE_STATUSES.find((entry) => entry.value === current).label
         + '</span><div class="evidence-actions" role="group" aria-label="Status for ' + name + '">' + actions + '</div></li>';
@@ -52,22 +50,17 @@ export function createJournal({
     doc.querySelector('#submit-answer').disabled = possible === 0 || session.completed;
   }
 
-  function updateCompletion() {
-    resultPanel.hidden = !session.completed;
-    doc.querySelector('.journal-pages').hidden = session.completed;
-    if (session.completed) {
-      title.textContent = 'Answer incorrect';
-      doc.querySelector('#result-message').textContent = 'The investigation has ended.';
-    }
-  }
-
   function open() {
     if (dialog.open || !canOpen()) return;
     previousFocus = doc.activeElement;
     dialog.show();
     doc.querySelector('#journal-close').focus();
   }
-  function close() { if (dialog.open) dialog.close(); }
+  function close() {
+    if (!dialog.open) return;
+    dialog.close();
+    onClose?.();
+  }
 
   evidenceList.addEventListener('click', (event) => {
     if (session.completed) return;
@@ -75,10 +68,12 @@ export function createJournal({
     if (!button || !evidenceList.contains(button)) return;
     const row = button.closest('[data-evidence]');
     const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
-    statuses.set(name, button.dataset.status);
-    row.querySelector('.evidence-mark').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === button.dataset.status).label;
+    const status = statuses.get(name) === button.dataset.status ? 'unmarked' : button.dataset.status;
+    statuses.set(name, status);
+    row.dataset.mark = status;
+    row.querySelector('.evidence-mark').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === status).label;
     for (const action of row.querySelectorAll('button[data-status]')) {
-      action.setAttribute('aria-pressed', String(action === button));
+      action.setAttribute('aria-pressed', String(action.dataset.status === status));
     }
     feedback.textContent = '';
     updateTracks();
@@ -99,12 +94,8 @@ export function createJournal({
     const outcome = session.submit();
     feedback.textContent = outcome.error ?? '';
     if (!outcome.result) return;
-    updateCompletion();
-    if (outcome.result === 'success') { close(); onCompleted?.(); }
-    else title.focus();
-  });
-  doc.querySelector('#result-new-investigation').addEventListener('click', () => {
-    if (onNewInvestigation?.()) close();
+    close();
+    onCompleted?.(outcome.result);
   });
   doc.querySelector('#journal-open').addEventListener('click', open);
   doc.querySelector('#journal-close').addEventListener('click', close);
@@ -119,7 +110,6 @@ export function createJournal({
   });
   updateEvidence();
   updateTracks();
-  updateCompletion();
   return {
     get isOpen() { return dialog.open; },
     open, close,
@@ -128,7 +118,6 @@ export function createJournal({
       feedback.textContent = '';
       updateEvidence();
       updateTracks();
-      updateCompletion();
     },
   };
 }

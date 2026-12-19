@@ -14,6 +14,7 @@ import { restoreMaterialMaps } from './scene/materials.js';
 import { createPostProcessing } from './scene/postprocessing.js';
 import { captureRoomProbe } from './scene/reflections.js';
 import { createInteraction } from './interaction/index.js';
+import { createPointerHints } from './interaction/pointerHints.js';
 import { createPropCatalog } from './props/catalog.js';
 import { readContextMessages } from './props/messages.js';
 import { createPropManager } from './props/manager.js';
@@ -26,7 +27,14 @@ import design from '../GAME_DESIGN.md?raw';
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
 const OPTIONAL_CONTEXT_CHANCE = 0.5;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+} catch (error) {
+  status.textContent = 'The office could not be rendered. WebGL is unavailable.';
+  status.setAttribute('role', 'alert');
+  throw error;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
 const scene = new THREE.Scene();
@@ -43,6 +51,8 @@ const effects = createPostProcessing(renderer, scene, camera);
 effects.setView(scene, menuCamera);
 let interaction;
 let officeReady = false;
+let scenePrepared = false;
+let sceneVisible = false;
 let resetInvestigation = () => false;
 const session = createInvestigationSession();
 const narrative = createNarrative({
@@ -52,8 +62,11 @@ const narrative = createNarrative({
     effects.setView(scene, camera);
   },
   onBegin() {
+    if (!resetInvestigation()) return false;
     document.querySelector('#office-actions').hidden = false;
+    return true;
   },
+  onRetry: () => resetInvestigation(),
   onMenu() {
     journal.close();
     menus.mainMenu();
@@ -65,15 +78,11 @@ const narrative = createNarrative({
 const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
-  onNewInvestigation: () => {
-    if (!resetInvestigation()) return false;
-    narrative.resumeInvestigation();
-    return true;
-  },
-  onCompleted: () => narrative.conclude(),
+  onClose: () => interaction?.closeInspection(),
+  onCompleted: (result) => result === 'success' ? narrative.conclude() : narrative.fail(),
 });
 const menus = createMenus({
-  canPause: () => narrative.investigationActive && !session.completed && (!interaction || interaction.canOpenJournal()),
+  canPause: () => narrative.investigationActive && !session.completed && !interaction?.isInspecting && (!interaction || interaction.canOpenJournal()),
   onPause: () => journal.close(),
   onRestart() {
     if (!resetInvestigation()) return false;
@@ -81,10 +90,10 @@ const menus = createMenus({
     return true;
   },
   onMenu: () => narrative.mainMenu(),
+  onAbout: () => narrative.about(),
 });
-menus.bindPlay(() => {
-  if (officeReady && resetInvestigation()) narrative.play();
-});
+menus.bindPlay(() => { if (officeReady) narrative.play(); });
+createPointerHints({ canLook: () => narrative.investigationActive && !menus.isPaused && !session.completed });
 
 function resize() {
   const width = window.innerWidth;
@@ -103,12 +112,35 @@ let previousTime = performance.now();
 renderer.setAnimationLoop((time) => {
   const delta = Math.min((time - previousTime) / 1000, 0.05);
   previousTime = time;
+  if (!scenePrepared) return;
   interaction?.update(delta);
-  effects.composer.render();
+  try {
+    effects.composer.render();
+  } catch (error) {
+    scenePrepared = false;
+    document.body.classList.remove('scene-ready');
+    document.querySelector('#main-menu').hidden = true;
+    status.textContent = 'The office could not be rendered. Reload to try again.';
+    status.hidden = false;
+    status.setAttribute('role', 'alert');
+    console.error(error);
+    return;
+  }
+  if (!sceneVisible) {
+    sceneVisible = true;
+    document.body.classList.add('scene-ready');
+    status.hidden = true;
+    menus.ready(true);
+    menus.mainMenu();
+  }
 });
 
 const assetUrl = `${import.meta.env.BASE_URL}assets/game.glb`;
-new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(async (gltf) => {
+const loadErrors = [];
+const loadingManager = new THREE.LoadingManager();
+loadingManager.onError = (url) => loadErrors.push(url);
+new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(assetUrl).then(async (gltf) => {
+  if (loadErrors.length) throw new Error('Office assets could not be loaded: ' + loadErrors.join(', '));
   const inspection = inspectScene(gltf.scene);
   const catalog = createPropCatalog(inspection, readContextMessages(design));
   // The exported prop meshes are templates stored above the office.
@@ -125,6 +157,7 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   scene.add(gltf.scene);
   renderer.shadowMap.needsUpdate = true;
   const [hasSky] = await Promise.all([lightingReady, materialsReady]);
+  if (!hasSky) throw new Error('The office environment lighting could not be loaded.');
   if (hasSky) {
     try {
       captureRoomProbe(renderer, scene);
@@ -145,10 +178,10 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
         const investigation = manager.reset();
         session.start(investigation.targetTrack);
         journal.resetEvidence();
-        interaction.clearTarget();
+        interaction.reset();
         interaction.refreshTargets();
         renderer.shadowMap.needsUpdate = true;
-        status.hidden = true;
+        if (sceneVisible) status.hidden = true;
         return true;
       } catch (error) {
         console.error('Investigation could not be generated', error);
@@ -160,10 +193,11 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
     resetInvestigation = reset;
     officeReady = reset();
     if (!officeReady) narrative.failLoading();
-    menus.ready(officeReady);
+    if (!officeReady) throw new Error('The investigation could not be initialized.');
     narrative.refresh();
   }
   startInvestigations(OPTIONAL_CONTEXT_CHANCE);
+  scenePrepared = true;
   if (import.meta.env.DEV) {
     const report = {
       props: [...inspection.props.values()].map((object) => ({
@@ -182,5 +216,6 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   console.error(error);
   status.textContent = 'The office could not be initialized. Check the console for details.';
   status.hidden = false;
+  status.setAttribute('role', 'alert');
   narrative.failLoading();
 });

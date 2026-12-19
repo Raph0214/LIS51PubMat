@@ -12,28 +12,14 @@ export function createInteraction({
   const overlay = document.querySelector('#inspection-ui');
   const inspectionCanvas = document.querySelector('#inspection-canvas');
   const title = document.querySelector('#inspection-title');
-  const cursor = document.querySelector('#scene-cursor');
-  const journalButton = document.querySelector('#journal-open');
   const message = document.querySelector('#inspection-message');
   let target = null;
   let inspection = null;
   let gesture = null;
   let targetElapsed = 0;
   let pointer = null;
-  let stillTime = 0;
-  let mousePointer = false;
 
   function updatePointer(event) {
-    mousePointer = event.pointerType === 'mouse' && (globalThis.matchMedia?.('(pointer: fine)').matches ?? true);
-    stillTime = 0;
-    if (cursor) {
-      cursor.style.left = event.clientX + 'px';
-      cursor.style.top = event.clientY + 'px';
-      cursor.hidden = !mousePointer;
-      cursor.classList.remove('show-prompt');
-      cursor.classList.toggle('prompt-left', event.clientX > window.innerWidth - 270);
-      cursor.classList.toggle('prompt-above', event.clientY > window.innerHeight - 40);
-    }
     const bounds = canvas.getBoundingClientRect();
     pointer = new Vector2(
       (event.clientX - bounds.left) / bounds.width * 2 - 1,
@@ -45,6 +31,7 @@ export function createInteraction({
     if (next?.object === target?.object) return;
     target = next;
     effects.highlight(target?.object ?? null);
+    canvas.classList.toggle('over-prop', Boolean(target));
   }
 
   function open() {
@@ -58,8 +45,6 @@ export function createInteraction({
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
     overlay.hidden = false;
-    cursor.hidden = true;
-    if (journalButton) journalButton.hidden = true;
     document.querySelector('#close-inspection').focus();
   }
 
@@ -68,7 +53,6 @@ export function createInteraction({
     inspection.dispose();
     inspection = null;
     overlay.hidden = true;
-    if (journalButton) journalButton.hidden = false;
     look.setEnabled(true);
     canvas.focus();
   }
@@ -122,15 +106,13 @@ export function createInteraction({
   canvas.addEventListener('pointercancel', (event) => endGesture(event, true));
   canvas.addEventListener('lostpointercapture', (event) => endGesture(event, true));
   canvas.addEventListener('pointerleave', () => {
-    cursor.hidden = true;
-    mousePointer = false;
     if (gesture) return;
     pointer = null;
     select(null);
   });
   document.querySelector('#close-inspection').addEventListener('click', close);
   window.addEventListener('keydown', (event) => {
-    if (event.repeat || isJournalOpen() || isInteractionBlocked()) return;
+    if (event.defaultPrevented || event.repeat || isJournalOpen() || isInteractionBlocked()) return;
     if (inspection && event.key === 'Escape') {
       event.preventDefault();
       close();
@@ -140,10 +122,19 @@ export function createInteraction({
     }
   });
   return {
-    canOpenJournal() { return !inspection && !gesture; },
+    canOpenJournal() { return !gesture; },
+    closeInspection: close,
+    reset() {
+      close();
+      if (gesture && canvas.hasPointerCapture?.(gesture.id)) canvas.releasePointerCapture(gesture.id);
+      gesture = null;
+      pointer = null;
+      canvas.classList.remove('dragging');
+      select(null);
+      look.reset();
+    },
     update(delta) {
       if (isInteractionBlocked()) {
-        cursor.hidden = true;
         select(null);
         return;
       }
@@ -151,9 +142,6 @@ export function createInteraction({
         inspection.render();
         return;
       }
-      stillTime += delta;
-      cursor.classList.toggle('show-prompt', Boolean(mousePointer && target && stillTime > 0.45));
-      cursor.classList.toggle('over-prop', Boolean(target));
       targetElapsed += delta;
       if (targetElapsed >= 1 / 30) {
         select(targeting.find(camera, pointer));

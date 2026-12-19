@@ -9,23 +9,23 @@
   <body>
     <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
     <div id="status" role="status">Loading office…</div>
-    <section id="main-menu" aria-label="Main menu">
+    <section id="main-menu" aria-label="Main menu" hidden>
       <button id="play-game" type="button" disabled>Play</button>
+      <button id="about-game" type="button">About</button>
     </section>
-    <div id="scene-cursor" aria-hidden="true" hidden>
-      <span class="cursor-point"></span>
-      <span class="cursor-prompt">Drag to look | Click or press E to inspect</span>
-    </div>
+    <div id="scene-cursor" aria-hidden="true" hidden></div>
     <nav id="office-actions" aria-label="Office controls" hidden>
       <button id="journal-open" type="button" aria-haspopup="dialog">Journal <span>J</span></button>
       <button id="pause-open" type="button" aria-label="Pause menu">Pause <span>Esc</span></button>
     </nav>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
-      <h1 id="inspection-title"></h1>
+      <div id="inspection-heading">
+        <h1 id="inspection-title"></h1>
+        <p id="inspection-message" hidden></p>
+      </div>
       <button id="close-inspection" type="button">Close <span>Esc</span></button>
-      <p><span class="mouse-hint">Drag to rotate · Scroll to zoom</span><span class="touch-hint">Drag to rotate · Pinch to zoom</span></p>
-      <p id="inspection-message" hidden></p>
+      <p class="inspection-touch-hint">Drag to rotate · Pinch to zoom</p>
     </section>
     <dialog id="journal-ui" aria-labelledby="journal-title">
       <div class="journal-book">
@@ -50,11 +50,6 @@
           </div>
         </section>
         </div>
-        <section id="journal-result" hidden aria-labelledby="result-title">
-          <h2 id="result-title" tabindex="-1"></h2>
-          <p id="result-message"></p>
-          <button id="result-new-investigation" class="journal-action" type="button">New investigation</button>
-        </section>
       </div>
     </dialog>
     <dialog id="narrative-ui" aria-label="Game dialogue">
@@ -64,15 +59,21 @@
           <h2 id="narrative-tracks-title">The six LIS tracks</h2>
           <ul id="narrative-track-list"></ul>
         </section>
-        <section id="narrative-credits" hidden aria-label="Credits">
-          <h2>Credits</h2>
-          <p>Gameplay Inspiration<br><strong>Phasmophobia</strong></p>
-          <p>3D Modeling<br><strong>[Game Creator]</strong></p>
-          <p>Programming and Development<br><strong>[Game Creator]</strong><br>With assistance from OpenAI Codex</p>
+        <section id="narrative-about" hidden aria-label="About">
+          <h2>About the Game</h2>
+          <p>Explore the different fields and applications of Library and Information Science through an interactive investigation.</p>
+          <h3>Gameplay Inspiration</h3>
+          <p>Phasmophobia</p>
+          <h3>3D Modeling</h3>
+          <p>[Game Creator]</p>
+          <h3>Programming and Development</h3>
+          <p>[Game Creator]<br>With assistance from OpenAI Codex</p>
         </section>
         <p id="narrative-loading" role="status" hidden></p>
         <button id="narrative-next" type="button">Next</button>
+        <button id="narrative-retry" type="button" hidden>New Investigation</button>
       </div>
+      <button id="narrative-skip" type="button">Skip</button>
     </dialog>
     <section id="pause-menu" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
       <div class="pause-panel">

@@ -101,17 +101,18 @@ test('eliminated tracks cannot be selected and a conflicting change clears selec
   assert.equal(get('#submit-answer').disabled, false);
 });
 
-test('submission preserves incorrect result and routes only success to conclusion', () => {
+test('submission closes the journal and reports the actual outcome', () => {
   for (const correct of [true, false]) {
-    let completed = 0;
-    const { session, choose, get } = fixture({ onCompleted: () => completed++ });
+    let outcome;
+    const { session, choose, get, journal } = fixture({ onCompleted: (result) => { outcome = result; } });
+    journal.open();
     get('#submit-answer').emit('click');
     assert.equal(session.completed, false);
     choose(correct ? 0 : 1);
     get('#submit-answer').emit('click');
     assert.equal(session.result, correct ? 'success' : 'incorrect');
-    assert.equal(completed, correct ? 1 : 0);
-    if (!correct) assert.equal(get('#result-title').textContent, 'Answer incorrect');
+    assert.equal(outcome, correct ? 'success' : 'incorrect');
+    assert.equal(journal.isOpen, false);
   }
 });
 
@@ -121,11 +122,31 @@ test('evidence can be revised freely and reset after a new investigation', () =>
   mark(1, 'confirmed');
   mark(2, 'eliminated');
   mark(3, 'eliminated');
-  mark(0, 'unmarked');
+  mark(0, 'confirmed');
   assert.match(get('#track-summary').textContent, /tracks? possible|No tracks/);
   session.start(TRACKS[3]);
   journal.resetEvidence();
   assert.equal((get('#journal-evidence').innerHTML.match(/aria-live="polite">Unmarked/g) ?? []).length, 5);
   assert.match(get('#track-summary').textContent, /6 of 6/);
   assert.equal(session.selected, null);
+});
+
+test('evidence controls toggle and replace each other', () => {
+  const { mark, get } = fixture();
+  const html = get('#journal-evidence').innerHTML;
+  assert.equal((html.match(/<button/g) ?? []).length, 10);
+  assert.doesNotMatch(html, />Clear</);
+  mark(0, 'confirmed');
+  mark(0, 'eliminated');
+  mark(0, 'eliminated');
+  assert.match(get('#track-summary').textContent, /6 of 6/);
+});
+
+test('closing the journal invokes the inspection cleanup once', () => {
+  let closed = 0;
+  const { journal } = fixture({ onClose: () => closed++ });
+  journal.open();
+  journal.close();
+  journal.close();
+  assert.equal(closed, 1);
 });
