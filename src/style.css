@@ -13,7 +13,9 @@
 [hidden] { display: none !important; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #25272c; }
 button { font: inherit; cursor: pointer; }
+kbd { font: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
 button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
+#journal-ui:focus, #narrative-ui:focus, #pause-menu:focus { outline: none; }
 #office { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 body:not(.scene-ready) #office { visibility: hidden; }
 #status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 85%; color: var(--muted); text-align: center; }
@@ -36,13 +38,17 @@ body:not(.scene-ready) #office { visibility: hidden; }
   border-radius: 3px;
   font-size: 0.85rem;
 }
-#pause-open span, #close-inspection span { color: var(--muted); margin-left: 0.3rem; }
 #pause-open {
   left: max(1rem, env(safe-area-inset-left));
   right: auto;
   background: transparent;
   padding-left: 0;
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
+.hamburger { display: block; width: 22px; height: 2px; background: var(--paper); box-shadow: 0 -6px var(--paper), 0 6px var(--paper); }
 #journal-open {
   position: absolute;
   bottom: -29px;
@@ -60,6 +66,8 @@ body:not(.scene-ready) #office { visibility: hidden; }
   font-size: 0.85rem;
 }
 #journal-open span { color: var(--muted); margin-left: 0.3rem; }
+#journal-open kbd, #close-inspection kbd { color: var(--muted); margin-left: 0.3rem; }
+body:has(#journal-ui[open]) #office { filter: blur(9px); }
 
 @media (pointer: fine) {
   html, body, canvas, button {
@@ -68,13 +76,16 @@ body:not(.scene-ready) #office { visibility: hidden; }
   button:hover, #office.over-prop {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='3' fill='%23eeeae0'/%3E%3Ccircle cx='10' cy='10' r='7' fill='none' stroke='%2385886a'/%3E%3C/svg%3E") 10 10, pointer;
   }
+  /* OrbitControls writes an inline cursor when it disconnects. */
+  #inspection-canvas { cursor: inherit !important; }
 }
 #scene-cursor {
   position: fixed;
   z-index: 7;
   pointer-events: none;
-  white-space: nowrap;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  text-align: center;
   color: var(--paper);
   font-size: 0.78rem;
   text-shadow: 0 1px 3px #000, 0 1px 6px #000;
@@ -119,6 +130,7 @@ body:has(#inspection-ui:not([hidden])) #office-actions { z-index: 4; }
 body:has(#inspection-ui:not([hidden])) #pause-open { display: none; }
 #journal-ui { z-index: 5; }
 @media (pointer: coarse) {
+  kbd { display: none; }
   #inspection-ui .inspection-touch-hint { display: block; }
 }
 @media (max-width: 600px) {

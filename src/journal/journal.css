@@ -97,7 +97,10 @@
   color: inherit;
   text-align: left;
 }
-.track-choice:disabled { color: #777568; cursor: not-allowed; }
+.track-choice:disabled { color: #974b42; cursor: not-allowed; opacity: 1; }
+.track-entry[data-track-status="eliminated"] .track-choice:disabled .track-state,
+.track-entry[data-track-status="eliminated"] .track-choice:disabled .entry-name { color: #974b42; }
+.track-entry[data-track-status="eliminated"] .track-state::before { content: '× '; }
 .track-choice:disabled .entry-name { text-decoration: line-through; }
 #journal-submit-controls { margin-top: 0.8rem; }
 .submission-feedback { color: #754536; font-size: 0.85rem; margin: 0.3rem 0 0; }

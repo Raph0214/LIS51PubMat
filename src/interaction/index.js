@@ -18,8 +18,10 @@ export function createInteraction({
   let gesture = null;
   let targetElapsed = 0;
   let pointer = null;
+  let targetDirty = true;
 
   function updatePointer(event) {
+    targetDirty = true;
     const bounds = canvas.getBoundingClientRect();
     pointer = new Vector2(
       (event.clientX - bounds.left) / bounds.width * 2 - 1,
@@ -45,7 +47,6 @@ export function createInteraction({
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
     overlay.hidden = false;
-    document.querySelector('#close-inspection').focus();
   }
 
   function close() {
@@ -54,6 +55,7 @@ export function createInteraction({
     inspection = null;
     overlay.hidden = true;
     look.setEnabled(true);
+    targetDirty = true;
     canvas.focus();
   }
 
@@ -99,6 +101,7 @@ export function createInteraction({
     }
     if (cancelled || event.pointerType === 'touch' || !inside) {
       pointer = null;
+      targetDirty = true;
       select(null);
     }
   }
@@ -108,6 +111,7 @@ export function createInteraction({
   canvas.addEventListener('pointerleave', () => {
     if (gesture) return;
     pointer = null;
+    targetDirty = true;
     select(null);
   });
   document.querySelector('#close-inspection').addEventListener('click', close);
@@ -126,9 +130,12 @@ export function createInteraction({
     closeInspection: close,
     reset() {
       close();
-      if (gesture && canvas.hasPointerCapture?.(gesture.id)) canvas.releasePointerCapture(gesture.id);
+      const captured = gesture?.id;
       gesture = null;
+      if (captured !== undefined && canvas.hasPointerCapture?.(captured)) canvas.releasePointerCapture(captured);
       pointer = null;
+      targetDirty = true;
+      targetElapsed = 0;
       canvas.classList.remove('dragging');
       select(null);
       look.reset();
@@ -136,6 +143,7 @@ export function createInteraction({
     update(delta) {
       if (isInteractionBlocked()) {
         select(null);
+        targetDirty = true;
         return;
       }
       if (inspection) {
@@ -143,16 +151,19 @@ export function createInteraction({
         return;
       }
       targetElapsed += delta;
-      if (targetElapsed >= 1 / 30) {
+      if (targetDirty && targetElapsed >= 1 / 30) {
         select(targeting.find(camera, pointer));
+        targetDirty = false;
         targetElapsed = 0;
       }
     },
     get isInspecting() { return Boolean(inspection); },
-    refreshTargets() { targeting.refresh(); },
+    targetPoints() { return targeting.targetPoints(camera); },
+    refreshTargets() { targeting.refresh(); targetDirty = true; },
     clearTarget() { select(null); },
     resize(aspect) {
       look.resize();
+      targetDirty = true;
       inspection?.resize(aspect);
     },
   };

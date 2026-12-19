@@ -1,12 +1,5 @@
 import * as THREE from 'three';
 
-function visibleInScene(object) {
-  for (let node = object; node; node = node.parent) {
-    if (!node.visible) return false;
-  }
-  return true;
-}
-
 // Resolve the nearest prop ancestor, including meshes inside a prop group.
 export function createTargeting(root, props) {
   const raycaster = new THREE.Raycaster();
@@ -14,7 +7,8 @@ export function createTargeting(root, props) {
   const meshes = [];
   function refresh() {
     meshes.length = 0;
-    root.traverse((object) => {
+    root.updateWorldMatrix(true, true);
+    root.traverseVisible((object) => {
       if (object.isMesh) meshes.push(object);
     });
   }
@@ -32,21 +26,31 @@ export function createTargeting(root, props) {
     return null;
   }
 
+  function find(camera, position) {
+    if (!position) return null;
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(pointer.copy(position), camera);
+    const hits = raycaster.intersectObjects(meshes, false);
+    if (!hits.length) return null;
+    // The closest surface blocks objects behind it, including office walls.
+    const prop = propFor(hits[0].object);
+    if (!prop) return null;
+    return prop.object
+      ? { object: prop.object, label: prop.label }
+      : { object: prop, label: prop.userData.label };
+  }
   return {
-    refresh,
-    find(camera, position) {
-      if (!position) return null;
+    refresh, find,
+    targetPoints(camera) {
       camera.updateMatrixWorld();
-      root.updateWorldMatrix(true, true);
-      raycaster.setFromCamera(pointer.copy(position), camera);
-      const hits = raycaster.intersectObjects(meshes.filter(visibleInScene), false);
-      if (!hits.length) return null;
-      // The closest surface blocks objects behind it, including office walls.
-      const prop = propFor(hits[0].object);
-      if (!prop) return null;
-      return prop.object
-        ? { object: prop.object, label: prop.label }
-        : { object: prop, label: prop.userData.label };
+      const points = [];
+      root.traverseVisible((object) => {
+        if (!['environment', 'track', 'context'].includes(object.userData.type) || !object.userData.label) return;
+        const center = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3()).project(camera);
+        if (Math.abs(center.x) > 1 || Math.abs(center.y) > 1 || center.z > 1) return;
+        if (find(camera, center)?.object === object) points.push({ x: center.x, y: center.y });
+      });
+      return points;
     },
   };
 }

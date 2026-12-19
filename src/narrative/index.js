@@ -39,8 +39,10 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
 
   function show() {
     render();
-    if (!dialog.open) dialog.showModal();
-    next.focus();
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
+    }
   }
 
   dialog.addEventListener('cancel', (event) => event.preventDefault());

@@ -59,12 +59,12 @@ test('pointer hints appear after stopping anywhere on either canvas and hide on 
   move();
   assert.equal(hint.hidden, true);
   pending();
-  assert.equal(hint.textContent, 'Drag to look | Click or press E to inspect');
+  assert.equal(hint.innerHTML, 'Drag to look | Click or press <kbd>E</kbd> to inspect');
   move();
   assert.equal(hint.hidden, true);
   hit = { id: 'inspection-canvas' };
   pending();
-  assert.equal(hint.textContent, 'Drag to rotate');
+  assert.equal(hint.innerHTML, 'Drag to rotate');
   move('touch');
   assert.equal(hint.hidden, true);
   assert.equal(pending, null);
@@ -75,5 +75,5 @@ test('loading hides the office and dialogue reserves a fixed button row', () => 
   const dialogue = readFileSync(new URL('../src/narrative/narrative.css', import.meta.url), 'utf8');
   assert.match(css, /body:not\(\.scene-ready\) #office\s*\{\s*visibility: hidden/);
   assert.match(dialogue, /grid-template-rows: min\(17rem, 48dvh\) auto/);
-  assert.match(dialogue, /#narrative-next\s*\{\s*grid-area: 2 \/ 1/);
+  assert.match(dialogue, /\.narrative-actions\s*\{\s*grid-area: 2 \/ 1/);
 });

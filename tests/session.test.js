@@ -10,7 +10,7 @@ test('submission requires a selection and validates against the stored target', 
     assert.match(session.submit().error, /Select a track/);
     assert.equal(session.completed, false);
     for (const track of TRACKS) assert.equal(session.select(track), true);
-    session.select(target);
+    if (session.selected !== target) session.select(target);
     assert.deepEqual(session.submit(), { result: 'success' });
     assert.equal(session.completed, true);
     assert.equal(session.select(TRACKS[0]), false);

@@ -5,7 +5,7 @@
 }
 #main-menu {
   pointer-events: none;
-  background: linear-gradient(90deg, #15161375, transparent 55%);
+  background: radial-gradient(ellipse at 9% 22%, #10110dd9 0%, #15161380 22%, transparent 57%);
 }
 #play-game, #about-game, #pause-options button, #pause-details button {
   display: block;
@@ -15,6 +15,9 @@
   color: var(--paper);
   text-align: left;
   font: 500 clamp(1.7rem, 3vw, 2.5rem)/1.15 var(--serif);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 #main-menu {
   display: flex;
@@ -42,6 +45,11 @@ body:has(#pause-menu:not([hidden])) #office-actions { visibility: hidden; }
 #pause-options button, #pause-details button { margin-bottom: 0.5rem; font-size: clamp(1.35rem, 2.4vw, 2rem); }
 #pause-details h2 { font: 500 2rem/1.1 var(--serif); margin: 0 0 1rem; }
 #pause-details p { color: var(--muted); line-height: 1.5; }
+.touch-controls { display: none; }
+@media (pointer: coarse) {
+  .keyboard-controls { display: none; }
+  .touch-controls { display: block; }
+}
 @media (max-width: 700px) {
   #main-menu { padding: 15vh 0 0 8%; }
   .pause-panel { width: min(70%, 24rem); padding: 12vh 1rem 1.5rem 1.25rem; }

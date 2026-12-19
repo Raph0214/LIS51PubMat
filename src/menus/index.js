@@ -12,8 +12,9 @@ export function createMenus({ document: doc = document, window: win = window, ca
     options.hidden = Boolean(detail);
     details.hidden = !detail;
     if (detail === 'controls') {
-      details.innerHTML = '<h2>Controls</h2><p>Drag to look. Click or press E to inspect. On touch screens, tap to inspect.</p>'
-        + '<p>J opens the journal. Esc closes the current view or opens the pause menu.</p>'
+      details.innerHTML = '<h2>Controls</h2><p>Drag to look. <span class="keyboard-controls">Click or press <kbd>E</kbd> to inspect.</span></p>'
+        + '<p class="keyboard-controls"><kbd>J</kbd> opens the journal. <kbd>Esc</kbd> closes the current view or opens the pause menu.</p>'
+        + '<p class="touch-controls">Tap the notebook to open the journal or the menu button to pause.</p>'
         + '<button type="button" data-action="back">Back</button>';
     } else if (detail) {
       const restart = detail === 'restart';
@@ -21,7 +22,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
         + 'Your current investigation progress will be lost.</p><button type="button" data-action="confirm">Confirm</button>'
         + '<button type="button" data-action="back">Cancel</button>';
     }
-    (detail ? details.querySelector('button') : options.querySelector('button'))?.focus();
+    pause.focus({ preventScroll: true });
   }
   function resume() {
     screen = 'game';
@@ -76,7 +77,6 @@ export function createMenus({ document: doc = document, window: win = window, ca
       doc.querySelector('#office-actions').inert = false;
       doc.querySelector('#office').inert = false;
       main.hidden = false;
-      play.focus();
     },
     game() { screen = 'game'; main.hidden = true; pause.hidden = true; },
     get isPaused() { return screen === 'pause'; },

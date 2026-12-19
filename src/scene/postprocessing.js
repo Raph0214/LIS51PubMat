@@ -36,13 +36,17 @@ export function createPostProcessing(renderer, scene, camera) {
   outline.hiddenEdgeColor.set(0xffcc83).multiplyScalar(0.35);
   outline.edgeStrength = 2.5;
   outline.edgeThickness = 1;
+  outline.enabled = false;
   composer.addPass(outline);
   // SMAA also smooths shader edges. Use lighter multisampling on touch devices.
   if (!mobile) composer.addPass(new SMAAPass());
   addBlenderColorOutput(composer);
   return {
     composer,
-    highlight(object) { outline.selectedObjects = object ? [object] : []; },
+    highlight(object) {
+      outline.selectedObjects = object ? [object] : [];
+      outline.enabled = Boolean(object);
+    },
     setView(nextScene, nextCamera) {
       renderPass.scene = ao.scene = outline.renderScene = nextScene;
       renderPass.camera = ao.camera = outline.renderCamera = nextCamera;

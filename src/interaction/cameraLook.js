@@ -8,7 +8,8 @@ export function horizontalLookLimit(camera) {
 }
 
 export function createCameraLook(camera) {
-  const initial = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  const initialQuaternion = camera.quaternion.clone();
+  const initial = new THREE.Euler().setFromQuaternion(initialQuaternion, 'YXZ');
   const rotation = new THREE.Euler(initial.x, initial.y, 0, 'YXZ');
   let enabled = true;
 
@@ -16,7 +17,8 @@ export function createCameraLook(camera) {
     setEnabled(value) { enabled = value; },
     reset() {
       rotation.copy(initial);
-      camera.quaternion.setFromEuler(rotation);
+      camera.quaternion.copy(initialQuaternion);
+      camera.updateMatrixWorld();
       enabled = true;
     },
     resize() {

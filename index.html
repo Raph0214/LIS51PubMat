@@ -15,8 +15,8 @@
     </section>
     <div id="scene-cursor" aria-hidden="true" hidden></div>
     <nav id="office-actions" aria-label="Office controls" hidden>
-      <button id="journal-open" type="button" aria-haspopup="dialog">Journal <span>J</span></button>
-      <button id="pause-open" type="button" aria-label="Pause menu">Pause <span>Esc</span></button>
+      <button id="journal-open" type="button" aria-haspopup="dialog">Journal <kbd>J</kbd></button>
+      <button id="pause-open" type="button" aria-label="Pause menu" aria-haspopup="dialog"><span class="hamburger" aria-hidden="true"></span></button>
     </nav>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
@@ -24,14 +24,14 @@
         <h1 id="inspection-title"></h1>
         <p id="inspection-message" hidden></p>
       </div>
-      <button id="close-inspection" type="button">Close <span>Esc</span></button>
+      <button id="close-inspection" type="button">Close <kbd>Esc</kbd></button>
       <p class="inspection-touch-hint">Drag to rotate · Pinch to zoom</p>
     </section>
-    <dialog id="journal-ui" aria-labelledby="journal-title">
+    <dialog id="journal-ui" tabindex="-1" aria-labelledby="journal-title">
       <div class="journal-book">
         <header class="journal-heading">
           <h1 id="journal-title">Investigation journal</h1>
-          <button id="journal-close" type="button">Close <span>Esc</span></button>
+          <button id="journal-close" type="button">Close <kbd>Esc</kbd></button>
         </header>
         <div class="journal-pages">
         <section id="evidence-panel" class="journal-page" aria-labelledby="evidence-title">
@@ -52,7 +52,7 @@
         </div>
       </div>
     </dialog>
-    <dialog id="narrative-ui" aria-label="Game dialogue">
+    <dialog id="narrative-ui" tabindex="-1" autofocus aria-label="Game dialogue">
       <div class="narrative-content">
         <p id="narrative-message" aria-live="polite"></p>
         <section id="narrative-tracks" hidden aria-labelledby="narrative-tracks-title">
@@ -70,12 +70,14 @@
           <p>[Game Creator]<br>With assistance from OpenAI Codex</p>
         </section>
         <p id="narrative-loading" role="status" hidden></p>
-        <button id="narrative-next" type="button">Next</button>
-        <button id="narrative-retry" type="button" hidden>New Investigation</button>
+        <div class="narrative-actions">
+          <button id="narrative-next" type="button">Next</button>
+          <button id="narrative-retry" type="button" hidden>New Investigation</button>
+        </div>
       </div>
       <button id="narrative-skip" type="button">Skip</button>
     </dialog>
-    <section id="pause-menu" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
+    <section id="pause-menu" tabindex="-1" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
       <div class="pause-panel">
         <div id="pause-options">
           <button type="button" data-action="resume">Resume</button>

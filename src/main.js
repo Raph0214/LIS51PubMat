@@ -14,6 +14,7 @@ import { restoreMaterialMaps } from './scene/materials.js';
 import { createPostProcessing } from './scene/postprocessing.js';
 import { captureRoomProbe } from './scene/reflections.js';
 import { createInteraction } from './interaction/index.js';
+import { inspectionRenderStats } from './interaction/inspection.js';
 import { createPointerHints } from './interaction/pointerHints.js';
 import { createPropCatalog } from './props/catalog.js';
 import { readContextMessages } from './props/messages.js';
@@ -78,7 +79,7 @@ const narrative = createNarrative({
 const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
-  onClose: () => interaction?.closeInspection(),
+  onOpen: () => interaction?.closeInspection(),
   onCompleted: (result) => result === 'success' ? narrative.conclude() : narrative.fail(),
 });
 const menus = createMenus({
@@ -109,13 +110,45 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 let previousTime = performance.now();
+const profiling = import.meta.env.DEV && new URLSearchParams(window.location.search).has('profile');
+const frameTimes = [];
+let renderTime = 0;
+if (profiling) {
+  renderer.info.autoReset = false;
+  window.officeProfile = {
+    targets: () => interaction?.targetPoints() ?? [],
+    snapshot() {
+      let nodes = 0;
+      const geometries = new Set();
+      scene.traverse((object) => {
+        nodes++;
+        if (object.geometry) geometries.add(object.geometry);
+      });
+      const sorted = [...frameTimes].sort((a, b) => a - b);
+      return {
+        phase: narrative.phase, paused: menus.isPaused, inspecting: interaction?.isInspecting ?? false,
+        nodes, sceneGeometries: geometries.size, memory: { ...renderer.info.memory }, render: { ...renderer.info.render },
+        inspection: inspectionRenderStats(), camera: camera.quaternion.toArray(), renderTime,
+        frameMedian: sorted[Math.floor(sorted.length / 2)] ?? null,
+        frameP95: sorted[Math.floor(sorted.length * 0.95)] ?? null,
+      };
+    },
+  };
+}
 renderer.setAnimationLoop((time) => {
+  if (profiling) {
+    frameTimes.push(time - previousTime);
+    if (frameTimes.length > 180) frameTimes.shift();
+    renderer.info.reset();
+  }
   const delta = Math.min((time - previousTime) / 1000, 0.05);
   previousTime = time;
   if (!scenePrepared) return;
   interaction?.update(delta);
   try {
+    const renderStart = profiling ? performance.now() : 0;
     effects.composer.render();
+    if (profiling) renderTime = performance.now() - renderStart;
   } catch (error) {
     scenePrepared = false;
     document.body.classList.remove('scene-ready');

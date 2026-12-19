@@ -142,11 +142,13 @@ test('evidence controls toggle and replace each other', () => {
   assert.match(get('#track-summary').textContent, /6 of 6/);
 });
 
-test('closing the journal invokes the inspection cleanup once', () => {
-  let closed = 0;
-  const { journal } = fixture({ onClose: () => closed++ });
+test('opening the journal cleans up inspection immediately and only once', () => {
+  let cleaned = 0;
+  const { journal } = fixture({ onOpen: () => cleaned++ });
+  journal.open();
+  assert.equal(cleaned, 1);
   journal.open();
   journal.close();
   journal.close();
-  assert.equal(closed, 1);
+  assert.equal(cleaned, 1);
 });

@@ -9,7 +9,7 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onCompleted, onClose, canOpen = () => true, document: doc = document, window: win = window,
+  design, session, onCompleted, onOpen, canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const evidenceList = doc.querySelector('#journal-evidence');
@@ -52,14 +52,14 @@ export function createJournal({
 
   function open() {
     if (dialog.open || !canOpen()) return;
+    onOpen?.();
     previousFocus = doc.activeElement;
     dialog.show();
-    doc.querySelector('#journal-close').focus();
+    dialog.focus({ preventScroll: true });
   }
   function close() {
     if (!dialog.open) return;
     dialog.close();
-    onClose?.();
   }
 
   evidenceList.addEventListener('click', (event) => {
@@ -86,7 +86,7 @@ export function createJournal({
     if (!session.select(track)) return;
     feedback.textContent = '';
     updateTracks();
-    tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
+    if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
   });
   doc.querySelector('#submit-answer').addEventListener('click', () => {
     if (!deduceTracks(matrix, statuses).some((track) => track.status === 'possible')) return;

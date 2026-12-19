@@ -12,7 +12,7 @@ export function createInvestigationSession() {
     },
     select(track) {
       if (!target || result || !TRACKS.includes(track)) return false;
-      selected = track;
+      selected = selected === track ? null : track;
       return true;
     },
     clearSelection() {

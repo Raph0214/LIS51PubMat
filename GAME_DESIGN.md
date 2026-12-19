@@ -77,7 +77,7 @@ The matte black notebook opens to an Evidence page on the left and a Tracks page
 
 Players use the checkmark to confirm a clue or the X to eliminate it. Selecting the active control again returns the clue to Unmarked. Confirmed means the clue is relevant to the target track. Eliminated means the player believes it is the distractor. Inspection leaves statuses unchanged. Closing the journal preserves decisions. A new investigation resets all five clues to Unmarked.
 
-Tracks show Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Eliminated clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation.
+Tracks show Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Eliminated clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation. Select a possible track again to deselect it; eliminating a selected track also clears the selection. Eliminated tracks cannot be selected.
 
 Only possible tracks can be selected. A selection is cleared if a later evidence decision eliminates it. Players can revise evidence before submission. Submit Answer requires a selection and is unavailable when all tracks are eliminated.
 
@@ -85,9 +85,9 @@ Submission compares the selected track with the investigation target. A correct 
 
 ### Pause and controls
 
-Escape or Pause opens the pause menu during an investigation. Resume or Escape returns to play. Controls lists the existing input controls. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal. Returning to the menu opens the title view.
+Escape or the upper-left menu button opens the pause menu during an investigation. Resume or Escape returns to play. Controls lists the existing input controls. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal and camera. Returning to the menu opens the title view.
 
-On desktop the custom cursor shows the relevant instruction when stationary in the office or inspection view. Hovering does not display a prop label. Touch uses the existing drag and tap controls.
+On desktop the custom cursor shows the relevant instruction below the stationary pointer in the office or inspection view. Moving the pointer hides the instruction. Hovering does not display a prop label. Opening the journal during inspection closes the inspection immediately; the notebook remains nonmodal and the office is blurred behind it. Touch uses the existing drag and tap controls without keyboard hints.
 
 ## CLUE SYSTEM
 

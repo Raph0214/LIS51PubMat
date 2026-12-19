@@ -8,6 +8,12 @@ import { environmentSource } from '../scene/environment.js';
 let viewerRenderer;
 let viewerComposer;
 let viewerPass;
+const emptyScene = new THREE.Scene();
+const emptyCamera = new THREE.Camera();
+
+export function inspectionRenderStats() {
+  return viewerRenderer ? { ...viewerRenderer.info.memory, ...viewerRenderer.info.render } : null;
+}
 
 export function createInspectionScene(object, office, aspect) {
   const scene = new THREE.Scene();
@@ -95,6 +101,12 @@ export function createInspection(object, canvas, office, aspect) {
       viewerComposer.setSize(window.innerWidth, window.innerHeight);
     },
     render() { viewerComposer.render(); },
-    dispose() { controls.dispose(); },
+    dispose() {
+      controls.dispose();
+      // Release references held by the reused composer and renderer.
+      viewerPass.scene = emptyScene;
+      viewerPass.camera = emptyCamera;
+      viewerRenderer.renderLists.dispose();
+    },
   };
 }
