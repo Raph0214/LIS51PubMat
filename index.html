@@ -3,10 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>lis51pubmat</title>
+    <title>LIS Investigation</title>
   </head>
 
   <body>
+    <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
+    <div id="status" role="status">Loading office…</div>
+    <div id="reticle" hidden aria-hidden="true"></div>
+    <div id="target-prompt" hidden aria-live="polite"></div>
+    <div id="control-hint" hidden>Move mouse to look · Click or press E to inspect</div>
+    <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
+      <header>
+        <h1 id="inspection-title"></h1>
+        <button id="close-inspection" type="button">Close <span>Esc</span></button>
+      </header>
+      <p>Drag to rotate · Scroll to zoom</p>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

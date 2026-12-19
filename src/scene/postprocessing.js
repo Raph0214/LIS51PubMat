@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { addBlenderColorOutput } from './blenderColor.js';
+
+export function createPostProcessing(renderer, scene, camera) {
+  const size = renderer.getSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, {
+    type: THREE.HalfFloatType,
+    samples: Math.min(4, renderer.capabilities.maxSamples),
+  });
+  const composer = new EffectComposer(renderer, target);
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
+
+  const ao = new GTAOPass(scene, camera, size.x, size.y, undefined, {
+    radius: 0.35,
+    thickness: 0.25,
+    distanceFallOff: 1,
+    scale: 1.4,
+  });
+  // Keep the effect local and subtle around thin shelf supports and edges.
+  ao.blendIntensity = 0.8;
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('view') === 'ao') {
+    ao.output = GTAOPass.OUTPUT.Denoise;
+  }
+  composer.addPass(ao);
+  const outline = new OutlinePass(size, scene, camera);
+  outline.visibleEdgeColor.set(0xffcc83);
+  outline.hiddenEdgeColor.set(0x000000);
+  outline.edgeStrength = 2.5;
+  outline.edgeThickness = 1;
+  composer.addPass(outline);
+  addBlenderColorOutput(composer);
+  return {
+    composer,
+    highlight(object) { outline.selectedObjects = object ? [object] : []; },
+    setView(nextScene, nextCamera) {
+      renderPass.scene = ao.scene = outline.renderScene = nextScene;
+      renderPass.camera = ao.camera = outline.renderCamera = nextCamera;
+    },
+  };
+}
