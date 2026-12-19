@@ -13,7 +13,11 @@
   color: var(--paper);
   text-align: center;
 }
-#narrative-ui::backdrop { background: var(--scene-tint); backdrop-filter: var(--scene-blur); }
+#narrative-ui::backdrop {
+  background-color: var(--scene-tint);
+  background-image: var(--scene-vignette);
+  backdrop-filter: var(--scene-blur);
+}
 .narrative-content {
   position: absolute;
   top: 50%;

@@ -30,7 +30,11 @@
 }
 #play-game:disabled { opacity: 0.55; cursor: wait; }
 #play-game:hover:not(:disabled), #about-game:hover, #pause-options button:hover, #pause-details button:hover { color: #d0d2b1; }
-#pause-menu { background: var(--scene-tint); backdrop-filter: var(--scene-blur); }
+#pause-menu {
+  background-color: var(--scene-tint);
+  background-image: var(--scene-vignette);
+  backdrop-filter: var(--scene-blur);
+}
 body:has(#pause-menu:not([hidden])) #office-actions { visibility: hidden; }
 .pause-panel {
   width: min(36rem, 36%);

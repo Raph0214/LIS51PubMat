@@ -12,6 +12,8 @@
   --objective-height: 6.25rem;
   --scene-blur: blur(9px);
   --scene-tint: rgb(29 32 29 / 44%);
+  --scene-vignette: radial-gradient(ellipse at 0% 0%, #10110d80, transparent 34%),
+    radial-gradient(ellipse at center, transparent 54%, #14151038 100%);
   font-family: var(--sans);
 }
 
@@ -38,8 +40,7 @@ body:not(.scene-ready) #office { visibility: hidden; }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(ellipse at 0% 0%, #10110d80, transparent 34%),
-    radial-gradient(ellipse at center, transparent 54%, #14151038 100%);
+  background-image: var(--scene-vignette);
   pointer-events: none;
 }
 body:has(#inspection-ui:not([hidden])) #office-actions::before,
@@ -111,18 +112,13 @@ body:has(#pause-menu:not([hidden])) #investigation-objective { visibility: hidde
 #journal-open kbd, #close-inspection kbd { color: var(--muted); margin-left: 0.3rem; }
 body:has(#journal-ui[open]) #office { filter: var(--scene-blur); }
 body:has(#journal-ui[open]) #office-actions { z-index: 6; }
-body:has(#journal-ui[open]) #pause-open { visibility: hidden; }
-body:has(#journal-ui[open]) #journal-open {
-  left: auto;
-  right: calc(50% - min(500px, calc(50vw - 1rem)) + 0.65rem);
-  transform: none;
-}
 body:has(#journal-ui[open])::after {
   content: '';
   position: fixed;
   z-index: 4;
   inset: 0;
-  background: var(--scene-tint);
+  background-color: var(--scene-tint);
+  background-image: var(--scene-vignette);
   pointer-events: none;
 }
 
@@ -152,7 +148,8 @@ body:has(#journal-ui[open])::after {
   position: fixed;
   inset: 0;
   z-index: 3;
-  background: var(--scene-tint);
+  background-color: var(--scene-tint);
+  background-image: var(--scene-vignette);
   backdrop-filter: var(--scene-blur);
   pointer-events: none;
 }

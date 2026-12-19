@@ -105,3 +105,17 @@ test('UI styles retain keyboard accessibility, red elimination and touch control
     assert.doesNotMatch(read(path), /(?:play|next|button|close-inspection)'\)?\.focus\(/);
   }
 });
+
+test('all scene overlays reuse the same distinct vignette, blur and tint', () => {
+  const css = read('src/style.css');
+  const menus = read('src/menus/menus.css');
+  const narrative = read('src/narrative/narrative.css');
+  assert.match(css, /--scene-vignette:\s*radial-gradient/);
+  assert.match(css, /#office-actions::before\s*\{[^}]*background-image:\s*var\(--scene-vignette\)/);
+  assert.match(css, /body:has\(#journal-ui\[open\]\)::after\s*\{[^}]*background-color:\s*var\(--scene-tint\)[^}]*background-image:\s*var\(--scene-vignette\)/);
+  assert.match(css, /#inspection-ui\s*\{[^}]*background-color:\s*var\(--scene-tint\)[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*var\(--scene-blur\)/);
+  assert.match(menus, /#pause-menu\s*\{[^}]*background-color:\s*var\(--scene-tint\)[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*var\(--scene-blur\)/);
+  assert.match(narrative, /#narrative-ui::backdrop\s*\{[^}]*background-color:\s*var\(--scene-tint\)[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*var\(--scene-blur\)/);
+  assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #pause-open/);
+  assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #journal-open/);
+});

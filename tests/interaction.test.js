@@ -81,6 +81,7 @@ test('hover highlights without a label and inspection shows the label until clos
       root, props: new Map(), camera, canvas, scene: new THREE.Scene(),
       effects: { highlight: (object) => { highlighted = object; } },
       isJournalOpen: () => journalOpen,
+      isInteractionBlocked: () => journalOpen,
       inspectionFactory: () => ({ render() {}, dispose() { disposed = true; } }),
     });
     canvas.emit('pointermove', { clientX: 50, clientY: 50 });
@@ -106,6 +107,18 @@ test('hover highlights without a label and inspection shows the label until clos
     assert.equal(disposed, true);
 
     const pointer = (pointerType, x, y) => ({ pointerType, pointerId: 1, button: 0, clientX: x, clientY: y });
+    journalOpen = true;
+    const beforeJournalInput = camera.quaternion.clone();
+    canvas.emit('pointermove', pointer('mouse', 50, 50));
+    canvas.emit('pointerdown', pointer('mouse', 50, 50));
+    canvas.emit('pointermove', pointer('mouse', 75, 50));
+    canvas.emit('pointerup', pointer('mouse', 75, 50));
+    interaction.update(0.04);
+    globalThis.window.emit('keydown', { key: 'e' });
+    assert.ok(camera.quaternion.equals(beforeJournalInput));
+    assert.equal(elements.get('#inspection-ui').hidden, true);
+    assert.equal(highlighted, null);
+    journalOpen = false;
     for (const type of ['mouse', 'touch']) {
       const before = camera.quaternion.clone();
       canvas.emit('pointermove', pointer(type, 60, 50));

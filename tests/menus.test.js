@@ -26,10 +26,11 @@ test('pause confirmations and menu preserve the current session until confirmed'
   let allowed = false;
   let keyboardAllowed = true;
   let pauses = 0;
+  let journalOpen;
   const menus = createMenus({
     document: { querySelector: get }, window: win, canPause: () => allowed,
     canPauseFromKeyboard: () => keyboardAllowed,
-    onPause: () => { pauses++; },
+    onPause: () => { pauses++; journalOpen = false; },
     onRestart: () => { restarts++; return true; },
     onMenu: () => { returns++; menus.mainMenu(); },
     onAbout: () => { abouts++; },
@@ -50,9 +51,11 @@ test('pause confirmations and menu preserve the current session until confirmed'
   keyboardAllowed = false;
   escape();
   assert.equal(menus.isPaused, false);
+  journalOpen = true;
   get('#pause-open').emit('click');
   assert.equal(menus.isPaused, true);
   assert.equal(pauses, 1);
+  assert.equal(journalOpen, false);
   action('resume');
   keyboardAllowed = true;
   escape();

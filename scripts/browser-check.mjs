@@ -13,6 +13,7 @@ const chrome = process.env.CHROME_PATH || [
 const measureOnly = process.argv.includes('--measure');
 const visualOnly = process.argv.includes('--visual');
 const refinements = process.argv.includes('--refinements');
+const focusedUI = process.argv.includes('--focused-ui');
 if (!chrome) throw new Error('Set CHROME_PATH to a Chromium executable.');
 const profile = await mkdtemp(join(tmpdir(), 'lis-chrome-'));
 const artifacts = await mkdtemp(join(tmpdir(), 'lis-browser-'));
@@ -119,7 +120,116 @@ try {
   await wait("document.body?.classList.contains('scene-ready')");
   assert.equal(await evaluate('document.activeElement.tagName'), 'BODY');
   console.log('Menu ready');
-  if (refinements) {
+  if (focusedUI) {
+    const style = (selector, property, pseudo = null) => evaluate('(() => { const s = getComputedStyle(document.querySelector('
+      + JSON.stringify(selector) + '), ' + JSON.stringify(pseudo) + '); return '
+      + (property.startsWith('--') ? 's.getPropertyValue(' + JSON.stringify(property) + ')' : 's[' + JSON.stringify(property) + ']')
+      + '; })()');
+    const rect = (selector) => evaluate('(() => { const r = document.querySelector(' + JSON.stringify(selector)
+      + ').getBoundingClientRect(); return { x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height }; })()');
+    const clickAt = async (selector) => {
+      const r = await rect(selector);
+      const x = r.x + r.width / 2;
+      const y = Math.min(r.y + 12, r.bottom - 1);
+      await mouse('mouseMoved', x, y);
+      await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+      await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    };
+    const settle = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const vignette = await style(':root', '--scene-vignette');
+    const activeEdges = await style('#office-actions', 'backgroundImage', '::before');
+    assert.ok(vignette.includes('radial-gradient'));
+    assert.ok(activeEdges.includes('radial-gradient'));
+
+    await click('#play-game');
+    assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
+    assert.equal(await style('#narrative-ui', 'backgroundImage', '::backdrop'), activeEdges);
+    await screenshot('focused-dialogue');
+    await click('#narrative-skip');
+    assert.equal(await style('#office-actions', 'backgroundImage', '::before'), activeEdges);
+
+    const journalButton = await rect('#journal-open');
+    const hamburger = await rect('#pause-open');
+    await click('#journal-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    assert.deepEqual(await rect('#journal-open'), journalButton);
+    assert.deepEqual(await rect('#pause-open'), hamburger);
+    assert.equal(await style('#pause-open', 'visibility'), 'visible');
+    assert.equal(await style('body', 'backgroundImage', '::after'), activeEdges);
+    assert.equal(await style('#office', 'filter'), 'blur(9px)');
+    const beforeJournalDrag = await evaluate('officeProfile.snapshot().camera');
+    await key('e', 'KeyE', 69);
+    await evaluate(`(() => {
+      const canvas = document.querySelector('#office');
+      const options = { bubbles: true, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0 };
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { ...options, clientX: 100, clientY: 100 }));
+      canvas.dispatchEvent(new PointerEvent('pointermove', { ...options, clientX: 170, clientY: 150 }));
+      canvas.dispatchEvent(new PointerEvent('pointerup', { ...options, clientX: 170, clientY: 150 }));
+    })()`);
+    await settle();
+    assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
+    assert.deepEqual(await evaluate('officeProfile.snapshot().camera'), beforeJournalDrag);
+    await screenshot('focused-journal');
+    await clickAt('#journal-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+    assert.deepEqual(await rect('#journal-open'), journalButton);
+
+    const targets = await evaluate('officeProfile.targets()');
+    assert.ok(targets.length);
+    let [width, height] = await evaluate('[innerWidth, innerHeight]');
+    const targetX = (targets[0].x + 1) * width / 2;
+    const targetY = (1 - targets[0].y) * height / 2;
+    await mouse('mouseMoved', targetX, targetY);
+    await mouse('mousePressed', targetX, targetY, { button: 'left', clickCount: 1 });
+    await mouse('mouseReleased', targetX, targetY, { button: 'left', clickCount: 1 });
+    await wait('officeProfile.snapshot().inspecting');
+    assert.equal(await style('#inspection-ui', 'backgroundImage'), activeEdges);
+    await screenshot('focused-inspection');
+    await clickAt('#pause-open');
+    assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
+    assert.equal(await style('#pause-menu', 'backgroundImage'), activeEdges);
+    await screenshot('focused-pause');
+    await key('Escape', 'Escape', 27);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), false);
+    await key('Escape', 'Escape', 27);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
+    await key('Escape', 'Escape', 27);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), false);
+
+    await click('#journal-open');
+    const openButton = await rect('#journal-open');
+    assert.ok(Math.abs(openButton.x + openButton.width / 2 - width / 2) < 1);
+    assert.equal(await style('#pause-open', 'visibility'), 'visible');
+    await clickAt('#pause-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
+    await key('Escape', 'Escape', 27);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), false);
+
+    for (const [mobileWidth, mobileHeight] of [[390, 844], [844, 390]]) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width: mobileWidth, height: mobileHeight, deviceScaleFactor: 1, mobile: mobileWidth < 700,
+      });
+      await settle();
+      const mobileJournalButton = await rect('#journal-open');
+      const mobileHamburger = await rect('#pause-open');
+      await click('#journal-open');
+      const mobileButton = await rect('#journal-open');
+      assert.ok(Math.abs(mobileButton.x + mobileButton.width / 2 - mobileWidth / 2) < 1);
+      assert.deepEqual(mobileButton, mobileJournalButton);
+      assert.deepEqual(await rect('#pause-open'), mobileHamburger);
+      assert.equal(await style('#pause-open', 'visibility'), 'visible');
+      assert.equal(await style('body', 'backgroundImage', '::after'), activeEdges);
+      if (mobileWidth === 390) await screenshot('focused-journal-mobile');
+      await clickAt('#pause-open');
+      assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+      assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
+      await key('Escape', 'Escape', 27);
+      assert.equal(await evaluate('officeProfile.snapshot().paused'), false);
+    }
+    console.log('Focused UI browser checks passed. Screenshots: ' + artifacts);
+  } else if (refinements) {
     const style = (selector, property) => evaluate('getComputedStyle(document.querySelector(' + JSON.stringify(selector) + '))[' + JSON.stringify(property) + ']');
     const rect = (selector) => evaluate('(() => { const r = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height }; })()');
     const clickAt = async (selector) => {

@@ -216,7 +216,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
     root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
     isJournalOpen: () => journal.isOpen,
     onInspect: () => journal.close(),
-    isInteractionBlocked: () => session.completed || !narrative.investigationActive || menus.isPaused,
+    isInteractionBlocked: () => journal.isOpen || session.completed || !narrative.investigationActive || menus.isPaused,
   });
   function startInvestigations(optionalChance) {
     const manager = createPropManager(gltf.scene, catalog, { optionalChance });
