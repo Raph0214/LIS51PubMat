@@ -9,11 +9,10 @@
   <body>
     <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
     <div id="status" role="status">Loading office…</div>
-    <div id="reticle" hidden aria-hidden="true"></div>
-    <div id="target-prompt" hidden aria-live="polite"></div>
     <div id="control-hint" hidden>Move mouse to look · Click or press E to inspect</div>
     <button id="new-investigation" type="button" hidden>New investigation</button>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
+      <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
       <header>
         <h1 id="inspection-title"></h1>
         <button id="close-inspection" type="button">Close <span>Esc</span></button>

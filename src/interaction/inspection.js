@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+let viewerRenderer;
+
 export function createInspection(object, canvas, environment, aspect) {
+  if (!viewerRenderer) {
+    viewerRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    viewerRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    viewerRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    viewerRenderer.toneMapping = THREE.AgXToneMapping;
+  }
+  viewerRenderer.setSize(window.innerWidth, window.innerHeight, false);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x25272c);
   scene.environment = environment;
 
   const model = object.clone(true);
@@ -38,7 +46,9 @@ export function createInspection(object, canvas, environment, aspect) {
     resize(newAspect) {
       camera.aspect = newAspect;
       camera.updateProjectionMatrix();
+      viewerRenderer.setSize(window.innerWidth, window.innerHeight, false);
     },
+    render() { viewerRenderer.render(scene, camera); },
     dispose() { controls.dispose(); },
   };
 }

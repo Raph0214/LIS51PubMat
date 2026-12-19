@@ -10,7 +10,7 @@ function visibleInScene(object) {
 // Resolve the nearest prop ancestor, including meshes inside a prop group.
 export function createTargeting(root, props) {
   const raycaster = new THREE.Raycaster();
-  const center = new THREE.Vector2(0, 0);
+  const pointer = new THREE.Vector2();
   const meshes = [];
   function refresh() {
     meshes.length = 0;
@@ -34,10 +34,11 @@ export function createTargeting(root, props) {
 
   return {
     refresh,
-    find(camera) {
+    find(camera, position) {
+      if (!position) return null;
       camera.updateMatrixWorld();
       root.updateWorldMatrix(true, true);
-      raycaster.setFromCamera(center, camera);
+      raycaster.setFromCamera(pointer.copy(position), camera);
       const hits = raycaster.intersectObjects(meshes.filter(visibleInScene), false);
       if (!hits.length) return null;
       // The closest surface blocks objects behind it, including office walls.

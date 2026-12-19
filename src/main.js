@@ -95,7 +95,6 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
     button.hidden = false;
   }
   startInvestigations(OPTIONAL_CONTEXT_CHANCE);
-  document.querySelector('#reticle').hidden = false;
   document.querySelector('#control-hint').hidden = false;
   if (import.meta.env.DEV) {
     const report = {

@@ -30,6 +30,12 @@ The game features six LIS tracks, each representing a different area of informat
 5. Players can submit their answer at any point. Either a correct or incorrect answer ends the investigation.
 6. Each new investigation randomly selects a target track and changes the locations of the clue objects.
 
+### Looking and inspecting
+
+Mouse movement controls the view from a fixed position. Horizontal rotation is limited so the edge of the view reaches approximately halfway across the door without revealing the back wall.
+
+The cursor targets props for highlighting. Clicking or pressing E inspects the prop under the cursor and displays its label. Inspection keeps the office visible in the blurred background. Close or press Escape to return to the office.
+
 ## CLUE SYSTEM
 
 The game uses a shared pool of five physical objects as potential track clues. Each object is associated with multiple LIS tracks. Players must examine the combination of evidence to identify the target's track.
