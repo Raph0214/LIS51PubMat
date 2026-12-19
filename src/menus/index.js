@@ -11,12 +11,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
   function renderPause() {
     options.hidden = Boolean(detail);
     details.hidden = !detail;
-    if (detail === 'controls') {
-      details.innerHTML = '<h2>Controls</h2><p>Drag to look. <span class="keyboard-controls">Click or press <kbd>E</kbd> to inspect.</span></p>'
-        + '<p class="keyboard-controls"><kbd>J</kbd> opens the journal. <kbd>Esc</kbd> closes the current view or opens the pause menu.</p>'
-        + '<p class="touch-controls">Tap the notebook to open the journal or the menu button to pause.</p>'
-        + '<button type="button" data-action="back">Back</button>';
-    } else if (detail) {
+    if (detail) {
       const restart = detail === 'restart';
       details.innerHTML = '<h2>' + (restart ? 'Restart investigation?' : 'Return to main menu?') + '</h2><p>'
         + 'Your current investigation progress will be lost.</p><button type="button" data-action="confirm">Confirm</button>'
@@ -44,7 +39,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
   }
   function action(name) {
     if (name === 'resume') resume();
-    else if (name === 'controls' || name === 'restart' || name === 'menu') {
+    else if (name === 'restart' || name === 'menu') {
       detail = name;
       renderPause();
     } else if (name === 'back') {

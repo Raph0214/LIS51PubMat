@@ -67,7 +67,9 @@ Dragging with the mouse or a finger controls the view from a fixed position. Hor
 
 The cursor targets props for highlighting. Clicking, tapping, or pressing E inspects the targeted prop and displays its label and any associated message below the label. Inspection starts in the template orientation and uses the office environment lighting. Close or press Escape to return to the office. Opening and then closing the journal during inspection also exits inspection.
 
-The gameplay camera and drag state reset when an investigation begins or restarts. The desktop prompt appears when the pointer is stationary in the office or inspection view and hides while it moves.
+The gameplay camera and drag state reset before the introduction when Play is pressed, and again when an investigation restarts. The desktop prompt appears when the pointer is stationary in the office or inspection view and hides while it moves. Inspection supports dragging to rotate and scrolling to zoom; touch supports dragging and pinching.
+
+During an investigation, a subtle edge vignette frames the office. The upper-right objective reads: “Examine the objects around the office, gather clues, and determine which LIS track they point to.” It remains visible in the journal and inspection views.
 
 ### Journal interface
 
@@ -75,7 +77,7 @@ Press J or tap the notebook at the bottom of the screen to toggle the journal. E
 
 The matte black notebook opens to an Evidence page on the left and a Tracks page on the right. Both pages remain visible on smaller screens and can scroll independently.
 
-Players use the checkmark to confirm a clue or the X to eliminate it. Selecting the active control again returns the clue to Unmarked. Confirmed means the clue is relevant to the target track. Eliminated means the player believes it is the distractor. Inspection leaves statuses unchanged. Closing the journal preserves decisions. A new investigation resets all five clues to Unmarked.
+Players use the checkmark to confirm a clue or the X to eliminate it. Selecting the active control again returns the clue to Unmarked. Confirmed means the clue is relevant to the target track and is shown in muted green. Eliminated means the player believes it is the distractor and is shown in muted red. Possible tracks supported by confirmed evidence use a green check; eliminated tracks use red. Inspection leaves statuses unchanged. Closing the journal preserves decisions. A new investigation resets all five clues to Unmarked.
 
 Tracks show Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Eliminated clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation. Select a possible track again to deselect it; eliminating a selected track also clears the selection. Eliminated tracks cannot be selected.
 
@@ -85,7 +87,7 @@ Submission compares the selected track with the investigation target. A correct 
 
 ### Pause and controls
 
-Escape or the upper-left menu button opens the pause menu during an investigation. Resume or Escape returns to play. Controls lists the existing input controls. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal and camera. Returning to the menu opens the title view.
+Escape or the upper-left menu button opens the pause menu during an investigation. Resume or Escape returns to play. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal and camera. Returning to the menu opens the title view.
 
 On desktop the custom cursor shows the relevant instruction below the stationary pointer in the office or inspection view. Moving the pointer hides the instruction. Hovering does not display a prop label. Opening the journal during inspection closes the inspection immediately; the notebook remains nonmodal and the office is blurred behind it. Touch uses the existing drag and tap controls without keyboard hints.
 

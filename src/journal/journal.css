@@ -1,9 +1,11 @@
 #journal-ui {
   position: fixed;
   inset: 0;
+  bottom: max(4rem, env(safe-area-inset-bottom));
+  top: 0.5rem;
   width: min(1000px, calc(100% - 2rem));
   max-width: none;
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 4.75rem);
   margin: auto;
   padding: 0.65rem;
   overflow: hidden;
@@ -14,7 +16,7 @@
   box-shadow: 0 12px 35px #0007;
   font-family: var(--sans);
 }
-.journal-book { position: relative; }
+.journal-book { position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 6.25rem); }
 .journal-heading {
   display: flex;
   align-items: center;
@@ -35,7 +37,8 @@
 .journal-pages {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  height: min(640px, calc(100dvh - 7rem));
+  height: min(640px, calc(100dvh - 11rem));
+  flex: 1 1 auto;
   min-height: 0;
   border-radius: 3px;
   overflow: hidden;
@@ -79,6 +82,9 @@
   border-color: #777e60;
 }
 .evidence-actions button[data-status="eliminated"], .evidence-entry[data-mark="eliminated"] .evidence-mark { color: #974b42; }
+.evidence-actions button[data-status="confirmed"], .evidence-entry[data-mark="confirmed"] .evidence-mark,
+.track-entry[data-supported="true"] .track-choice .track-state { color: #426344; }
+.track-entry[data-supported="true"] .track-state::before { content: '✓ '; }
 .evidence-actions button[data-status="eliminated"][aria-pressed="true"] {
   background: #ead8d1;
   border-color: #a15c50;
@@ -108,10 +114,10 @@
 #journal-result { padding: 2rem; background: #f0ede3; }
 #journal-ui button:focus-visible { outline-color: #68704f; }
 @media (max-width: 650px) {
-  #journal-ui { width: calc(100% - 0.75rem); max-height: calc(100dvh - 1rem); padding: 0.35rem; }
+  #journal-ui { width: calc(100% - 0.75rem); padding: 0.35rem; }
   .journal-heading { padding: 0.3rem 0.4rem 0.5rem; }
   #journal-title { font-size: 1.3rem; }
-  .journal-pages { height: min(640px, calc(100dvh - 5.5rem)); }
+  .journal-pages { height: min(640px, calc(100dvh - 13rem)); }
   .journal-page { padding: 0.65rem 0.45rem; }
   .journal-page h2 { font-size: 1.4rem; }
   .journal-subtitle, .track-summary { font-size: 0.72rem; }

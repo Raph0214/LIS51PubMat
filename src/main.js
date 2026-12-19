@@ -56,22 +56,29 @@ let scenePrepared = false;
 let sceneVisible = false;
 let resetInvestigation = () => false;
 const session = createInvestigationSession();
+const actions = document.querySelector('#office-actions');
+const objective = document.querySelector('#investigation-objective');
 const narrative = createNarrative({
   canBegin: () => officeReady,
   onPlay() {
+    interaction?.reset();
     menus.game();
     effects.setView(scene, camera);
   },
   onBegin() {
     if (!resetInvestigation()) return false;
-    document.querySelector('#office-actions').hidden = false;
+    actions.hidden = false;
     return true;
   },
-  onRetry: () => resetInvestigation(),
+  onRetry() {
+    if (!resetInvestigation()) return false;
+    actions.hidden = false;
+    return true;
+  },
   onMenu() {
     journal.close();
     menus.mainMenu();
-    document.querySelector('#office-actions').hidden = true;
+    actions.hidden = true;
     effects.highlight(null);
     effects.setView(scene, menuCamera);
   },
@@ -79,8 +86,15 @@ const narrative = createNarrative({
 const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
-  onOpen: () => interaction?.closeInspection(),
-  onCompleted: (result) => result === 'success' ? narrative.conclude() : narrative.fail(),
+  onOpen() {
+    interaction?.closeInspection();
+    document.querySelector('#journal-objective-slot').append(objective);
+  },
+  onClose: () => actions.append(objective),
+  onCompleted(result) {
+    actions.hidden = true;
+    if (result === 'success') narrative.conclude(); else narrative.fail();
+  },
 });
 const menus = createMenus({
   canPause: () => narrative.investigationActive && !session.completed && !interaction?.isInspecting && (!interaction || interaction.canOpenJournal()),

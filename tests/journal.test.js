@@ -19,6 +19,7 @@ function fixture(options = {}) {
       show() { this.open = true; },
       close() { this.open = false; this.emit('close'); },
       focus() {},
+      setAttribute(name, value) { this[name] = value; },
       contains() { return true; },
       querySelector() { return element(); },
     };
@@ -66,6 +67,21 @@ test('journal is nonmodal, preserves decisions when reopened, and uses the new e
   assert.equal(get('#journal-tracks').innerHTML, results);
   assert.match(get('#journal-tracks').innerHTML, /disabled/);
   win.emit('keydown', { key: 'Escape', preventDefault() {} });
+  assert.equal(journal.isOpen, false);
+});
+
+test('journal button and keyboard toggle the same state and expanded hint', () => {
+  const { get, win, journal } = fixture();
+  const button = get('#journal-open');
+  button.emit('click');
+  assert.equal(journal.isOpen, true);
+  assert.equal(button['aria-expanded'], 'true');
+  button.emit('click');
+  assert.equal(journal.isOpen, false);
+  assert.equal(button['aria-expanded'], 'false');
+  win.emit('keydown', { key: 'j', preventDefault() {} });
+  assert.equal(journal.isOpen, true);
+  win.emit('keydown', { key: 'j', preventDefault() {} });
   assert.equal(journal.isOpen, false);
 });
 

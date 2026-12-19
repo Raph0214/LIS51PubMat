@@ -15,8 +15,9 @@ export function createPointerHints({ document: doc = document, canLook, delay = 
     timer = schedule(() => {
       const element = doc.elementFromPoint(position.x, position.y);
       const inspecting = element?.id === 'inspection-canvas';
+      if (doc.defaultView?.matchMedia('(pointer: coarse), (hover: none)').matches) return;
       if (!inspecting && !(element?.id === 'office' && canLook())) return;
-      hint.innerHTML = inspecting ? 'Drag to rotate' : 'Drag to look | Click or press <kbd>E</kbd> to inspect';
+      hint.innerHTML = inspecting ? 'Drag to rotate | Scroll to zoom' : 'Drag to look | Click or press <kbd>E</kbd> to inspect';
       hint.hidden = false;
       hint.style.left = Math.max(8, Math.min(position.x - hint.offsetWidth / 2, doc.documentElement.clientWidth - hint.offsetWidth - 8)) + 'px';
       const below = position.y + 16;

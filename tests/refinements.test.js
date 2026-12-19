@@ -64,7 +64,7 @@ test('pointer hints appear after stopping anywhere on either canvas and hide on 
   assert.equal(hint.hidden, true);
   hit = { id: 'inspection-canvas' };
   pending();
-  assert.equal(hint.innerHTML, 'Drag to rotate');
+  assert.equal(hint.innerHTML, 'Drag to rotate | Scroll to zoom');
   move('touch');
   assert.equal(hint.hidden, true);
   assert.equal(pending, null);

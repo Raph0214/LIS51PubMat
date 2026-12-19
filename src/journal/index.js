@@ -9,7 +9,7 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onCompleted, onOpen, canOpen = () => true, document: doc = document, window: win = window,
+  design, session, onCompleted, onOpen, onClose, canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const evidenceList = doc.querySelector('#journal-evidence');
@@ -36,12 +36,14 @@ export function createJournal({
 
   function updateTracks() {
     const tracks = deduceTracks(matrix, statuses);
+    const hasConfirmed = EVIDENCE_NAMES.some((name) => statuses.get(name) === 'confirmed');
     const possible = tracks.filter((track) => track.status === 'possible').length;
     if (session.selected && !tracks.some((track) => track.name === session.selected && track.status === 'possible')) {
       session.clearSelection();
     }
     tracksList.innerHTML = tracks.map(({ name, status }, index) =>
-      '<li class="track-entry" data-track-status="' + status + '"><button type="button" class="track-choice" data-track-index="'
+      '<li class="track-entry" data-track-status="' + status + '" data-supported="' + (hasConfirmed && status === 'possible')
+      + '"><button type="button" class="track-choice" data-track-index="'
       + index + '" aria-pressed="' + (session.selected === name) + '"' + (status === 'eliminated' ? ' disabled' : '')
       + '><span class="entry-name">' + name + '</span><span class="track-state">'
       + (status === 'eliminated' ? 'Eliminated' : session.selected === name ? 'Selected' : 'Possible')
@@ -55,11 +57,14 @@ export function createJournal({
     onOpen?.();
     previousFocus = doc.activeElement;
     dialog.show();
+    doc.querySelector('#journal-open').setAttribute('aria-expanded', 'true');
     dialog.focus({ preventScroll: true });
   }
   function close() {
     if (!dialog.open) return;
     dialog.close();
+    doc.querySelector('#journal-open').setAttribute('aria-expanded', 'false');
+    onClose?.();
   }
 
   evidenceList.addEventListener('click', (event) => {
@@ -97,7 +102,7 @@ export function createJournal({
     close();
     onCompleted?.(outcome.result);
   });
-  doc.querySelector('#journal-open').addEventListener('click', open);
+  doc.querySelector('#journal-open').addEventListener('click', () => dialog.open ? close() : open());
   doc.querySelector('#journal-close').addEventListener('click', close);
   dialog.addEventListener('close', () => previousFocus?.focus());
   win.addEventListener('keydown', (event) => {

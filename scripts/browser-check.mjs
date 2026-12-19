@@ -12,6 +12,7 @@ const chrome = process.env.CHROME_PATH || [
 ].find(existsSync);
 const measureOnly = process.argv.includes('--measure');
 const visualOnly = process.argv.includes('--visual');
+const refinements = process.argv.includes('--refinements');
 if (!chrome) throw new Error('Set CHROME_PATH to a Chromium executable.');
 const profile = await mkdtemp(join(tmpdir(), 'lis-chrome-'));
 const artifacts = await mkdtemp(join(tmpdir(), 'lis-browser-'));
@@ -107,6 +108,84 @@ try {
   await wait("document.body?.classList.contains('scene-ready')");
   assert.equal(await evaluate('document.activeElement.tagName'), 'BODY');
   console.log('Menu ready');
+  if (refinements) {
+    const style = (selector, property) => evaluate('getComputedStyle(document.querySelector(' + JSON.stringify(selector) + '))[' + JSON.stringify(property) + ']');
+    const rect = (selector) => evaluate('(() => { const r = document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect(); return { x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height }; })()');
+    const clickAt = async (selector) => {
+      const r = await rect(selector);
+      const x = r.x + r.width / 2;
+      const y = Math.min(r.y + 12, r.bottom - 1);
+      await mouse('mouseMoved', x, y);
+      await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+      await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    };
+    const settle = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    assert.equal(await style('#play-game', 'textDecorationLine'), 'none');
+    assert.equal(await style('#about-game', 'textDecorationLine'), 'none');
+    await click('#play-game');
+    assert.equal(await style('#narrative-next', 'textDecorationLine'), 'underline');
+    const initial = await evaluate('officeProfile.snapshot().camera');
+    await click('#narrative-skip');
+    assert.equal(await evaluate("document.querySelector('#investigation-objective p').textContent"),
+      'Examine the objects around the office, gather clues, and determine which LIS track they point to.');
+    await screenshot('objective-desktop');
+    await mouse('mousePressed', 300, 120, { button: 'left', buttons: 1, clickCount: 1 });
+    await mouse('mouseMoved', 390, 155, { button: 'left', buttons: 1 });
+    await mouse('mouseReleased', 390, 155, { button: 'left', clickCount: 1 });
+    assert.notDeepEqual(await evaluate('officeProfile.snapshot().camera'), initial);
+    await clickAt('#pause-open');
+    assert.equal(await style('[data-action="resume"]', 'textDecorationLine'), 'none');
+    assert.equal(await evaluate("!!document.querySelector('[data-action=controls]')"), false);
+    await click('[data-action="menu"]');
+    await click('[data-action="confirm"]');
+    await click('#play-game');
+    assert.deepEqual(await evaluate('officeProfile.snapshot().camera'), initial);
+    assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
+    await click('#narrative-skip');
+    await clickAt('#journal-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    await click('[data-status="confirmed"]');
+    const green = await style('.evidence-entry[data-mark="confirmed"] .evidence-mark', 'color');
+    assert.equal(await style('.track-entry[data-supported="true"] .track-state', 'color'), green);
+    await click('[data-status="eliminated"]');
+    const red = await style('.evidence-entry[data-mark="eliminated"] .evidence-mark', 'color');
+    assert.equal(await style('.track-entry[data-track-status="eliminated"] .track-state', 'color'), red);
+    await screenshot('journal-colors');
+    await clickAt('#journal-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+    await key('j', 'KeyJ', 74);
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    await key('j', 'KeyJ', 74);
+    const points = await evaluate('officeProfile.targets()');
+    assert.ok(points.length);
+    const [w, h] = await evaluate('[innerWidth,innerHeight]');
+    const x = (points[0].x + 1) * w / 2;
+    const y = (1 - points[0].y) * h / 2;
+    await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+    await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    await wait('officeProfile.snapshot().inspecting');
+    await mouse('mouseMoved', w / 2, h / 2);
+    await wait("document.querySelector('#scene-cursor').textContent.includes('Scroll to zoom')");
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      await settle();
+      const hint = await rect('.inspection-touch-hint');
+      const journal = await rect('#journal-open');
+      const objective = await rect('#investigation-objective');
+      assert.ok(hint.bottom <= journal.y && hint.x >= 0 && hint.right <= width);
+      assert.ok(objective.y >= 0 && objective.bottom <= height && objective.right <= width,
+        JSON.stringify({ width, height, objective, viewport: await evaluate('[innerWidth, innerHeight, scrollX, scrollY, visualViewport?.scale]') }));
+      assert.equal(await style('#scene-cursor', 'display'), 'none');
+      await screenshot('inspection-' + width + 'x' + height);
+    }
+    await clickAt('#journal-open');
+    assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    await clickAt('#journal-open');
+    assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+    console.log('Refinement browser checks passed. Screenshots: ' + artifacts);
+  } else {
   if (!measureOnly) await screenshot('01-menu');
   await sample('menu');
   await click('#play-game');
@@ -186,6 +265,7 @@ try {
   await click('#pause-open');
   await screenshot('10-mobile-pause');
   console.log('Screenshots: ' + artifacts);
+  }
   }
 } finally {
   if (socket?.readyState === WebSocket.OPEN) {

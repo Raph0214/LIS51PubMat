@@ -15,8 +15,12 @@
     </section>
     <div id="scene-cursor" aria-hidden="true" hidden></div>
     <nav id="office-actions" aria-label="Office controls" hidden>
-      <button id="journal-open" type="button" aria-haspopup="dialog">Journal <kbd>J</kbd></button>
+      <button id="journal-open" type="button" aria-haspopup="dialog" aria-controls="journal-ui" aria-expanded="false">Journal <kbd>J</kbd></button>
       <button id="pause-open" type="button" aria-label="Pause menu" aria-haspopup="dialog"><span class="hamburger" aria-hidden="true"></span></button>
+      <aside id="investigation-objective" aria-labelledby="objective-title">
+        <h2 id="objective-title">Objective</h2>
+        <p>Examine the objects around the office, gather clues, and determine which LIS track they point to.</p>
+      </aside>
     </nav>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
@@ -25,7 +29,7 @@
         <p id="inspection-message" hidden></p>
       </div>
       <button id="close-inspection" type="button">Close <kbd>Esc</kbd></button>
-      <p class="inspection-touch-hint">Drag to rotate · Pinch to zoom</p>
+      <p class="inspection-touch-hint">Drag to rotate | Pinch to zoom</p>
     </section>
     <dialog id="journal-ui" tabindex="-1" aria-labelledby="journal-title">
       <div class="journal-book">
@@ -33,6 +37,7 @@
           <h1 id="journal-title">Investigation journal</h1>
           <button id="journal-close" type="button">Close <kbd>Esc</kbd></button>
         </header>
+        <div id="journal-objective-slot"></div>
         <div class="journal-pages">
         <section id="evidence-panel" class="journal-page" aria-labelledby="evidence-title">
           <h2 id="evidence-title">Evidence</h2>
@@ -82,7 +87,6 @@
         <div id="pause-options">
           <button type="button" data-action="resume">Resume</button>
           <button type="button" data-action="restart">Restart Investigation</button>
-          <button type="button" data-action="controls">Controls</button>
           <button type="button" data-action="menu">Return to Main Menu</button>
         </div>
         <div id="pause-details" hidden></div>

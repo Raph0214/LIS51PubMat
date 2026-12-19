@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMenus } from '../src/menus/index.js';
 
-test('pause, controls, confirmations and menu preserve the current session until confirmed', () => {
+test('pause confirmations and menu preserve the current session until confirmed', () => {
   const elements = new Map();
   function element() {
     const handlers = new Map();
@@ -46,8 +46,7 @@ test('pause, controls, confirmations and menu preserve the current session until
   escape();
   assert.equal(menus.isPaused, true);
   action('controls');
-  assert.match(get('#pause-details').innerHTML, /Controls/);
-  action('back');
+  assert.equal(get('#pause-details').hidden, true);
   action('restart');
   action('back');
   assert.equal(restarts, 0);
