@@ -39,7 +39,7 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onNewInvestigation, canOpen = () => true, document: doc = document, window: win = window,
+  design, session, onNewInvestigation, onCompleted, canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const openButton = doc.querySelector('#journal-open');
@@ -118,6 +118,10 @@ export function createJournal({
     if (!outcome.result) return;
     updateCompletion();
     resultTitle.focus();
+    if (outcome.result === 'success') {
+      close();
+      onCompleted?.();
+    }
   });
   doc.querySelector('#result-new-investigation').addEventListener('click', () => {
     if (onNewInvestigation?.()) close();
@@ -172,6 +176,7 @@ export function createJournal({
   });
   return {
     get isOpen() { return dialog.open; },
+    open,
     resetEvidence() {
       statuses.reset();
       activeTab = 0;

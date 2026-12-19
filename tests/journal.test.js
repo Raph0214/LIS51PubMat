@@ -7,6 +7,7 @@ import { createInteraction } from '../src/interaction/index.js';
 import * as THREE from 'three';
 import { createInvestigationSession } from '../src/investigation/session.js';
 import { TRACKS } from '../src/props/catalog.js';
+import { createNarrativeSequence } from '../src/narrative/sequence.js';
 
 const design = readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
 function createJournal(options) {
@@ -165,6 +166,31 @@ test('incorrect submission shows no target or explanation', () => {
   assert.ok(!get('#result-message').textContent.includes(TRACKS[3]));
 });
 
+test('journal access follows the narrative and only a correct answer starts the conclusion', () => {
+  for (const correct of [true, false]) {
+    const { doc, win, get, key } = journalFixture();
+    const sequence = createNarrativeSequence();
+    const session = createInvestigationSession();
+    session.start(TRACKS[0]);
+    const journal = createJournal({
+      document: doc, window: win, session,
+      canOpen: () => sequence.journalAvailable,
+      onCompleted: () => sequence.conclude(),
+    });
+    get('#journal-open').emit('click');
+    key('j');
+    assert.equal(journal.isOpen, false);
+    while (!sequence.investigationActive) sequence.advance();
+    get('#journal-open').emit('click');
+    assert.equal(journal.isOpen, true);
+    trackControls(get).choose(correct ? 0 : 1);
+    get('#submit-answer').emit('click');
+    assert.equal(session.completed, true);
+    assert.equal(sequence.phase, correct ? 'conclusion' : 'investigation');
+    assert.equal(journal.isOpen, !correct);
+  }
+});
+
 test('manual decisions stay independent and survive tabs and reopening until reset', () => {
   const { doc, win, get } = journalFixture();
   const journal = createJournal({ document: doc, window: win });
@@ -237,7 +263,7 @@ test('inspecting a clue leaves journal decisions unchanged', () => {
     const interaction = createInteraction({
       root, props: new Map(), camera: new THREE.PerspectiveCamera(90, 1), canvas,
       scene: new THREE.Scene(), effects: { highlight() {} },
-      isInvestigationComplete: () => completed,
+      isInteractionBlocked: () => completed,
       inspectionFactory: () => ({ render() {}, dispose() {} }),
     });
     const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 50 };

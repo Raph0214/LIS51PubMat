@@ -5,7 +5,7 @@ import { Vector2 } from 'three';
 
 export function createInteraction({
   root, props, camera, canvas, scene, effects, inspectionFactory = createInspection, isJournalOpen = () => false,
-  isInvestigationComplete = () => false,
+  isInteractionBlocked = () => false,
 }) {
   const look = createCameraLook(camera);
   const targeting = createTargeting(root, props);
@@ -63,7 +63,7 @@ export function createInteraction({
   }
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (isInvestigationComplete() || inspection || gesture || event.isPrimary === false
+    if (isInteractionBlocked() || inspection || gesture || event.isPrimary === false
       || (event.pointerType === 'mouse' && event.button !== 0)) return;
     updatePointer(event);
     gesture = {
@@ -73,7 +73,7 @@ export function createInteraction({
     canvas.setPointerCapture?.(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (isInvestigationComplete()) return;
+    if (isInteractionBlocked()) return;
     if (gesture && event.pointerId !== gesture.id) return;
     if (!gesture && event.pointerType === 'touch') return;
     updatePointer(event);
@@ -117,7 +117,7 @@ export function createInteraction({
   });
   document.querySelector('#close-inspection').addEventListener('click', close);
   window.addEventListener('keydown', (event) => {
-    if (event.repeat || isJournalOpen() || isInvestigationComplete()) return;
+    if (event.repeat || isJournalOpen() || isInteractionBlocked()) return;
     if (inspection && event.key === 'Escape') {
       event.preventDefault();
       close();
@@ -129,7 +129,7 @@ export function createInteraction({
   return {
     canOpenJournal() { return !inspection && !gesture; },
     update(delta) {
-      if (isInvestigationComplete()) {
+      if (isInteractionBlocked()) {
         select(null);
         return;
       }

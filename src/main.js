@@ -1,5 +1,6 @@
 import './style.css';
 import './journal/journal.css';
+import './narrative/narrative.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { inspectScene } from './scene/metadata.js';
@@ -14,6 +15,7 @@ import { readContextMessages } from './props/messages.js';
 import { createPropManager } from './props/manager.js';
 import { createJournal } from './journal/index.js';
 import { createInvestigationSession } from './investigation/session.js';
+import { createNarrative } from './narrative/index.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
@@ -31,13 +33,24 @@ camera.lookAt(0, 1.5, -1);
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
 let interaction;
+let officeReady = false;
 let resetInvestigation = () => false;
 const session = createInvestigationSession();
+const narrative = createNarrative({
+  canBegin: () => officeReady,
+  onBegin() {
+    document.querySelector('#office-actions').hidden = false;
+    document.querySelector('#control-hint').hidden = false;
+  },
+  onFinish: () => journal.open(),
+});
 const journal = createJournal({
   design, session,
-  canOpen: () => !interaction || interaction.canOpenJournal(),
+  canOpen: () => narrative.journalAvailable && (!interaction || interaction.canOpenJournal()),
   onNewInvestigation: () => resetInvestigation(),
+  onCompleted: () => narrative.conclude(),
 });
+narrative.start();
 
 function resize() {
   const width = window.innerWidth;
@@ -86,7 +99,7 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   interaction = createInteraction({
     root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
     isJournalOpen: () => journal.isOpen,
-    isInvestigationComplete: () => session.completed,
+    isInteractionBlocked: () => session.completed || !narrative.investigationActive,
   });
   function startInvestigations(optionalChance) {
     const manager = createPropManager(gltf.scene, catalog, { optionalChance });
@@ -108,13 +121,18 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
         return false;
       }
     }
-    resetInvestigation = reset;
-    reset();
-    button.addEventListener('click', reset);
+    resetInvestigation = () => {
+      const success = reset();
+      if (success) narrative.resumeInvestigation();
+      return success;
+    };
+    officeReady = reset();
+    if (!officeReady) narrative.failLoading();
+    narrative.refresh();
+    button.addEventListener('click', resetInvestigation);
     button.hidden = false;
   }
   startInvestigations(OPTIONAL_CONTEXT_CHANCE);
-  document.querySelector('#control-hint').hidden = false;
   if (import.meta.env.DEV) {
     const report = {
       props: [...inspection.props.values()].map((object) => ({
@@ -133,4 +151,5 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   console.error(error);
   status.textContent = 'The office could not be initialized. Check the console for details.';
   status.hidden = false;
+  narrative.failLoading();
 });

@@ -30,6 +30,33 @@ The game features six LIS tracks, each representing a different area of informat
 5. Players can submit their answer at any point. Either a correct or incorrect answer ends the investigation.
 6. Each new investigation randomly selects a target track and changes the locations of the clue objects.
 
+### Narrative sequence
+
+The game opens with dialogue over the office. Next advances one message at a time. The journal and object interaction become available after Begin Investigation.
+
+The introduction displays these messages in order.
+
+1. When people hear Library and Information Science, they usually think of libraries and librarians.
+2. But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.
+3. From libraries and archives to hospitals, law offices, financial institutions, and the technology sector, LIS has many different fields.
+4. These are represented by six tracks. Each one deals with information in its own context.
+
+A separate screen lists Librarianship, Archiving, Information Technology, Health Information, Legal Information, and Finance. Continue opens the instructions.
+
+1. Around this office, you'll find several objects. Each one can give you a clue about a particular LIS track.
+2. Look around by dragging your mouse or finger. Click or tap an object to inspect it.
+3. Use your journal to review the clues. You can confirm evidence or cross it off to narrow down the possible tracks.
+4. Once you've made your decision, select a track and submit your answer.
+5. Take your time. You can submit your answer whenever you're ready.
+
+Begin Investigation opens the office for play. A correct answer displays the conclusion.
+
+1. Correct! You've identified the LIS track associated with the evidence.
+2. As you've seen, information work takes place in many different settings. It isn't limited to libraries or traditional librarianship.
+3. These six tracks are just some of the different paths within Library and Information Science. There's more to LIS than you might have initially thought.
+
+Finish returns to the completed investigation. A new investigation starts only when the player chooses it. An incorrect answer shows the existing incorrect result without the conclusion or the target track.
+
 ### Looking and inspecting
 
 Dragging with the mouse or a finger controls the view from a fixed position. Horizontal rotation is limited so the edge of the view reaches approximately halfway across the door without revealing the back wall.
@@ -137,7 +164,7 @@ The three possible special object types are:
 
 ## ENDING MESSAGE
 
-Once the investigation is completed, the game presents its central message:
+The conclusion after a correct answer communicates the game's central message.
 
 **LIS is more than the traditional idea of librarianship.**
 

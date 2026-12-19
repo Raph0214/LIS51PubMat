@@ -13,7 +13,7 @@
       <span class="mouse-hint">Drag to look · Click or press E to inspect</span>
       <span class="touch-hint">Drag to look · Tap to inspect</span>
     </div>
-    <nav id="office-actions" aria-label="Office controls">
+    <nav id="office-actions" aria-label="Office controls" hidden>
       <button id="journal-open" type="button" aria-haspopup="dialog">Journal <span>J</span></button>
       <button id="new-investigation" type="button" hidden>New investigation</button>
     </nav>
@@ -62,6 +62,17 @@
             <button id="result-new-investigation" class="journal-action" type="button">New investigation</button>
           </section>
         </div>
+      </div>
+    </dialog>
+    <dialog id="narrative-ui" aria-label="Game dialogue">
+      <div class="narrative-content">
+        <p id="narrative-message" aria-live="polite"></p>
+        <section id="narrative-tracks" hidden aria-labelledby="narrative-tracks-title">
+          <h2 id="narrative-tracks-title">The six LIS tracks</h2>
+          <ul id="narrative-track-list"></ul>
+        </section>
+        <p id="narrative-loading" role="status" hidden></p>
+        <button id="narrative-next" type="button">Next</button>
       </div>
     </dialog>
     <script type="module" src="/src/main.js"></script>
