@@ -57,9 +57,9 @@ Begin Investigation opens the office for play. A correct answer displays the con
 2. As you've seen, information work takes place in many different settings. It isn't limited to libraries or traditional librarianship.
 3. These six tracks are just some of the different paths within Library and Information Science. There's more to LIS than you might have initially thought.
 
-Dialogue appears centered over a blurred office view. Skip during the introduction or instructions starts a fresh investigation. Finish or Skip during the conclusion opens About. About describes the activity and lists Phasmophobia, [Game Creator] for 3D modeling and programming and development, and assistance from OpenAI Codex.
+Dialogue appears centered over a blurred office view. Skip during the introduction or instructions starts a fresh investigation. Finish or Skip during the conclusion opens About. About describes the activity and lists Phasmophobia, Raphael Lorenzo Celis for 3D modeling and programming and development, assistance from OpenAI Codex, and a link to the GitHub repository.
 
-Credits list Phasmophobia as gameplay inspiration, [Game Creator] for 3D modeling and programming and development, and assistance from OpenAI Codex.
+Credits list Phasmophobia as gameplay inspiration, Raphael Lorenzo Celis for 3D modeling and programming and development, and assistance from OpenAI Codex.
 
 ### Looking and inspecting
 
@@ -69,7 +69,7 @@ The cursor targets props for highlighting. Clicking, tapping, or pressing E insp
 
 The gameplay camera and drag state reset before the introduction when Play is pressed, and again when an investigation restarts. The desktop prompt appears when the pointer is stationary in the office or inspection view and hides while it moves. Inspection supports dragging to rotate and scrolling to zoom; touch supports dragging and pinching.
 
-During an investigation, a subtle edge vignette frames the office. The upper-right objective reads: “Examine the objects around the office, gather clues, and determine which LIS track they point to.” It remains visible in the journal and inspection views.
+During an investigation, a subtle edge vignette frames the office. The objective below the upper-left pause button reads: “Examine the objects around the office, gather clues, and determine which LIS track they point to.” It stays in the same position and size during journal use and inspection.
 
 ### Journal interface
 
@@ -87,7 +87,7 @@ Submission compares the selected track with the investigation target. A correct 
 
 ### Pause and controls
 
-Escape or the upper-left menu button opens the pause menu during an investigation. Resume or Escape returns to play. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal and camera. Returning to the menu opens the title view.
+Escape or the upper-left menu button opens the pause menu during an investigation. The menu button also closes inspection to pause; Escape closes inspection first. Resume or Escape returns to play. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal and camera. Returning to the menu opens the title view.
 
 On desktop the custom cursor shows the relevant instruction below the stationary pointer in the office or inspection view. Moving the pointer hides the instruction. Hovering does not display a prop label. Opening the journal during inspection closes the inspection immediately; the notebook remains nonmodal and the office is blurred behind it. Touch uses the existing drag and tap controls without keyboard hints.
 

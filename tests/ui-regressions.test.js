@@ -94,7 +94,8 @@ test('UI styles retain keyboard accessibility, red elimination and touch control
   const narrative = read('src/narrative/narrative.css');
   assert.match(css, /button:focus-visible/);
   assert.match(css, /#inspection-canvas\s*\{\s*cursor: inherit !important/);
-  assert.match(css, /body:has\(#journal-ui\[open\]\) #office\s*\{\s*filter: blur/);
+  assert.match(css, /--scene-blur:\s*blur\(9px\)/);
+  assert.match(css, /body:has\(#journal-ui\[open\]\) #office\s*\{\s*filter: var\(--scene-blur\)/);
   assert.match(css, /@media \(pointer: coarse\)[\s\S]*?kbd\s*\{\s*display: none/);
   assert.match(journal, /\.track-choice:disabled \.track-state[\s\S]*?color: #974b42/);
   assert.match(menus, /radial-gradient/);

@@ -6,19 +6,26 @@
   --olive: #85886a;
   --serif: 'EB Garamond', Georgia, serif;
   --sans: system-ui, sans-serif;
+  --objective-left: max(1rem, env(safe-area-inset-left));
+  --objective-top: calc(max(1rem, env(safe-area-inset-top)) + 44px + 0.5rem);
+  --objective-width: min(17rem, calc(100vw - 2rem));
+  --objective-height: 6.25rem;
+  --scene-blur: blur(9px);
+  --scene-tint: rgb(29 32 29 / 44%);
   font-family: var(--sans);
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #25272c; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #202120; }
 button { font: inherit; cursor: pointer; }
 kbd { font: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
 button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
 #journal-ui:focus, #narrative-ui:focus, #pause-menu:focus { outline: none; }
 #office { position: fixed; inset: 0; display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 body:not(.scene-ready) #office { visibility: hidden; }
-#status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 85%; color: var(--muted); text-align: center; }
+#status { position: fixed; z-index: 10; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.8rem; padding: 1.5rem; background: #202120; color: var(--paper); font: 1rem/1.4 var(--serif); text-align: center; }
+#status::before { content: ''; width: 1.2rem; height: 1.2rem; border: 1px solid #77786a; border-top-color: var(--paper); border-radius: 50%; }
 
 #office-actions {
   position: fixed;
@@ -40,32 +47,27 @@ body:has(#journal-ui[open]) #office-actions::before,
 body:has(#pause-menu:not([hidden])) #office-actions::before { display: none; }
 #office-actions button { pointer-events: auto; }
 #investigation-objective {
-  position: absolute;
-  top: max(1.15rem, env(safe-area-inset-top));
-  right: max(1rem, env(safe-area-inset-right));
-  width: min(19rem, 36vw);
+  display: none;
+  position: fixed;
+  z-index: 6;
+  top: var(--objective-top);
+  left: var(--objective-left);
+  width: var(--objective-width);
+  height: var(--objective-height);
+  pointer-events: none;
   color: var(--paper);
-  text-align: right;
+  text-align: left;
   text-shadow: 0 1px 4px #000c;
 }
+body:has(#office-actions:not([hidden])) #investigation-objective { display: block; }
+body:has(#pause-menu:not([hidden])) #investigation-objective { visibility: hidden; }
 #investigation-objective h2 { margin: 0 0 0.2rem; font: 500 1.25rem/1.1 var(--serif); }
 #investigation-objective p { margin: 0; font: 400 0.85rem/1.4 var(--sans); }
-body:has(#inspection-ui:not([hidden])) #investigation-objective { width: min(17rem, 25vw); }
-body:has(#inspection-ui:not([hidden])) #close-inspection {
-  left: max(1rem, env(safe-area-inset-left));
-  right: auto;
+#inspection-heading {
+  left: 50%;
+  width: min(40rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
 }
-body:has(#inspection-ui:not([hidden])) #inspection-heading { width: min(50%, 40rem); }
-#journal-objective-slot:empty { display: none; }
-#journal-objective-slot #investigation-objective {
-  position: static;
-  width: auto;
-  padding: 0 0.8rem 0.65rem;
-  text-align: right;
-  text-shadow: none;
-}
-#journal-objective-slot #investigation-objective h2 { display: inline; margin-right: 0.3rem; font: 500 1rem var(--serif); }
-#journal-objective-slot #investigation-objective p { display: inline; font-size: 0.8rem; color: var(--muted); }
 #pause-open, #close-inspection {
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));
@@ -107,13 +109,28 @@ body:has(#inspection-ui:not([hidden])) #inspection-heading { width: min(50%, 40r
 }
 #journal-open span { color: var(--muted); margin-left: 0.3rem; }
 #journal-open kbd, #close-inspection kbd { color: var(--muted); margin-left: 0.3rem; }
-body:has(#journal-ui[open]) #office { filter: blur(9px); }
+body:has(#journal-ui[open]) #office { filter: var(--scene-blur); }
+body:has(#journal-ui[open]) #office-actions { z-index: 6; }
+body:has(#journal-ui[open]) #pause-open { visibility: hidden; }
+body:has(#journal-ui[open]) #journal-open {
+  left: auto;
+  right: calc(50% - min(500px, calc(50vw - 1rem)) + 0.65rem);
+  transform: none;
+}
+body:has(#journal-ui[open])::after {
+  content: '';
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  background: var(--scene-tint);
+  pointer-events: none;
+}
 
 @media (pointer: fine) {
-  html, body, canvas, button {
+  html, body, canvas, button, a {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='3' fill='%23eeeae0' stroke='%23363730'/%3E%3C/svg%3E") 8 8, auto;
   }
-  button:hover, #office.over-prop {
+  button:hover, a:hover, #office.over-prop {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='3' fill='%23eeeae0'/%3E%3Ccircle cx='10' cy='10' r='7' fill='none' stroke='%2385886a'/%3E%3C/svg%3E") 10 10, pointer;
   }
   /* OrbitControls writes an inline cursor when it disconnects. */
@@ -135,17 +152,17 @@ body:has(#journal-ui[open]) #office { filter: blur(9px); }
   position: fixed;
   inset: 0;
   z-index: 3;
-  background: #20211f20;
-  backdrop-filter: blur(9px);
+  background: var(--scene-tint);
+  backdrop-filter: var(--scene-blur);
   pointer-events: none;
 }
 #inspection-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; touch-action: none; }
 #inspection-heading {
   position: absolute;
-  top: max(9%, env(safe-area-inset-top));
+  top: calc(var(--objective-top) + var(--objective-height) + 0.5rem);
   left: 50%;
   transform: translateX(-50%);
-  width: 65%;
+  width: min(40rem, calc(100vw - 2rem));
   text-align: center;
   color: var(--paper);
   text-shadow: 0 1px 5px #000a;
@@ -167,7 +184,6 @@ body:has(#journal-ui[open]) #office { filter: blur(9px); }
   text-shadow: 0 1px 4px #000;
 }
 body:has(#inspection-ui:not([hidden])) #office-actions { z-index: 4; }
-body:has(#inspection-ui:not([hidden])) #pause-open { display: none; }
 #journal-ui { z-index: 5; }
 @media (pointer: coarse), (hover: none) {
   kbd { display: none; }
@@ -178,19 +194,7 @@ body:has(#inspection-ui:not([hidden])) #pause-open { display: none; }
     z-index: 1;
     pointer-events: none;
   }
-  body:has(#inspection-ui:not([hidden])) #inspection-heading { top: max(23%, 6rem); }
 }
 @media (max-width: 600px) {
-  #inspection-heading, body:has(#inspection-ui:not([hidden])) #inspection-heading {
-    top: max(23%, 8rem);
-    width: 90%;
-  }
-  #investigation-objective { width: min(17rem, calc(100vw - 5rem)); }
-  body:has(#inspection-ui:not([hidden])) #investigation-objective { width: 45vw; }
-  #investigation-objective h2 { font-size: 1.05rem; }
-  #investigation-objective p { font-size: 0.75rem; line-height: 1.3; }
   #journal-open { width: 138px; }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  body:has(#inspection-ui:not([hidden])) #inspection-heading { top: 3.5rem; }
 }

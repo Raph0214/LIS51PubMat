@@ -13,7 +13,7 @@
   color: var(--paper);
   text-align: center;
 }
-#narrative-ui::backdrop { background: #1d201d70; backdrop-filter: blur(9px); }
+#narrative-ui::backdrop { background: var(--scene-tint); backdrop-filter: var(--scene-blur); }
 .narrative-content {
   position: absolute;
   top: 50%;
@@ -67,9 +67,22 @@
   flex-direction: column;
   gap: 0.6rem;
 }
+#narrative-ui[open][data-view="about"] { display: flex; flex-direction: column; }
+#narrative-ui[data-view="about"] .narrative-content {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: 0 0 auto;
+  margin: auto;
+  padding: 1rem 0;
+}
 #narrative-about h2 { margin: 0 0 0.6rem; }
 #narrative-about h3 { margin: 0.75rem 0 0.15rem; font: 600 1.15rem var(--serif); }
 #narrative-about p { margin: 0; font: 400 0.95rem/1.45 var(--sans); }
+#narrative-about .repository-link { margin-top: 0.75rem; }
+#narrative-about a { color: var(--paper); text-decoration: underline; text-underline-offset: 0.2em; }
+#narrative-about a:hover { color: #d0d2b1; }
 @media (max-width: 600px) {
   #narrative-message { font-size: clamp(1.2rem, 5vw, 1.5rem); }
   #narrative-track-list { gap: 0.4rem; }

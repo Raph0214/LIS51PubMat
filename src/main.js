@@ -57,7 +57,6 @@ let sceneVisible = false;
 let resetInvestigation = () => false;
 const session = createInvestigationSession();
 const actions = document.querySelector('#office-actions');
-const objective = document.querySelector('#investigation-objective');
 const narrative = createNarrative({
   canBegin: () => officeReady,
   onPlay() {
@@ -86,19 +85,19 @@ const narrative = createNarrative({
 const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
-  onOpen() {
-    interaction?.closeInspection();
-    document.querySelector('#journal-objective-slot').append(objective);
-  },
-  onClose: () => actions.append(objective),
+  onOpen: () => interaction?.closeInspection(),
   onCompleted(result) {
     actions.hidden = true;
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
 });
 const menus = createMenus({
-  canPause: () => narrative.investigationActive && !session.completed && !interaction?.isInspecting && (!interaction || interaction.canOpenJournal()),
-  onPause: () => journal.close(),
+  canPause: () => narrative.investigationActive && !session.completed && (!interaction || interaction.canOpenJournal()),
+  canPauseFromKeyboard: () => !interaction?.isInspecting,
+  onPause() {
+    interaction?.closeInspection();
+    journal.close();
+  },
   onRestart() {
     if (!resetInvestigation()) return false;
     narrative.resumeInvestigation();
@@ -176,6 +175,7 @@ renderer.setAnimationLoop((time) => {
   if (!sceneVisible) {
     sceneVisible = true;
     document.body.classList.add('scene-ready');
+    canvas.style.visibility = 'visible';
     status.hidden = true;
     menus.ready(true);
     menus.mainMenu();

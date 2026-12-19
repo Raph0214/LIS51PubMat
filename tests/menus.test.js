@@ -24,8 +24,12 @@ test('pause confirmations and menu preserve the current session until confirmed'
   let plays = 0;
   let abouts = 0;
   let allowed = false;
+  let keyboardAllowed = true;
+  let pauses = 0;
   const menus = createMenus({
     document: { querySelector: get }, window: win, canPause: () => allowed,
+    canPauseFromKeyboard: () => keyboardAllowed,
+    onPause: () => { pauses++; },
     onRestart: () => { restarts++; return true; },
     onMenu: () => { returns++; menus.mainMenu(); },
     onAbout: () => { abouts++; },
@@ -43,6 +47,14 @@ test('pause confirmations and menu preserve the current session until confirmed'
   escape();
   assert.equal(menus.isPaused, false);
   allowed = true;
+  keyboardAllowed = false;
+  escape();
+  assert.equal(menus.isPaused, false);
+  get('#pause-open').emit('click');
+  assert.equal(menus.isPaused, true);
+  assert.equal(pauses, 1);
+  action('resume');
+  keyboardAllowed = true;
   escape();
   assert.equal(menus.isPaused, true);
   action('controls');

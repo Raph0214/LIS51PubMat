@@ -169,5 +169,6 @@ test('inspection retains metallic materials, environment and office lights', () 
 
 test('inspection overlay declares a backdrop blur', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
-  assert.match(css, /#inspection-ui\s*\{[^}]*backdrop-filter:\s*blur\(/);
+  assert.match(css, /--scene-blur:\s*blur\(9px\)/);
+  assert.match(css, /#inspection-ui\s*\{[^}]*backdrop-filter:\s*var\(--scene-blur\)/);
 });

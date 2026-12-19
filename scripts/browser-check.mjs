@@ -1,6 +1,6 @@
 // Local Chrome smoke test and resource sampling. Starts an isolated Vite server.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -66,7 +66,7 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text + ': ' + result.exceptionDetails.exception?.description);
     return result.result.value;
   };
-  const wait = async (expression, timeout = 180000) => {
+  const wait = async (expression, timeout = 30000) => {
     const end = Date.now() + timeout;
     while (Date.now() < end) {
       if (await evaluate(expression)) return;
@@ -81,8 +81,8 @@ try {
   };
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, ...extra });
   const screenshot = async (name) => {
-    const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(artifacts, name + '.png'), Buffer.from(data, 'base64'));
+    const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 65 });
+    await writeFile(join(artifacts, name + '.jpg'), Buffer.from(data, 'base64'));
   };
   const sample = async (name) => {
     await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
@@ -93,6 +93,11 @@ try {
       heap: metrics.metrics.find((entry) => entry.name === 'JSHeapUsedSize')?.value }));
   };
   await send('Page.enable');
+  if (refinements) {
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "document.addEventListener('DOMContentLoaded', () => { const status = document.querySelector('#status'); window.loadingCheck = status && getComputedStyle(status).backgroundColor; });",
+    });
+  }
   await send('Performance.enable');
   await send('Emulation.setDeviceMetricsOverride', {
     width: measureOnly ? 800 : 1280, height: measureOnly ? 500 : 800, deviceScaleFactor: 1, mobile: false,
@@ -105,6 +110,12 @@ try {
   }
   if (!serverReady) throw new Error('Vite did not start (exit ' + vite.exitCode + ').');
   await send('Page.navigate', { url: gameUrl + '/?profile=1' });
+  if (refinements) {
+    await sleep(100);
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(32, 33, 32)');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#status')).fontFamily"), '"EB Garamond", Georgia, serif');
+    await screenshot('loading-initial');
+  }
   await wait("document.body?.classList.contains('scene-ready')");
   assert.equal(await evaluate('document.activeElement.tagName'), 'BODY');
   console.log('Menu ready');
@@ -122,13 +133,38 @@ try {
     const settle = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     assert.equal(await style('#play-game', 'textDecorationLine'), 'none');
     assert.equal(await style('#about-game', 'textDecorationLine'), 'none');
+    assert.equal(await evaluate('window.loadingCheck'), 'rgb(32, 33, 32)');
+    await click('#about-game');
+    console.log('About visible');
+    const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim().replace(/\.git$/, '');
+    console.log('Origin verified');
+    assert.deepEqual(await evaluate("(() => { const a = document.querySelector('#narrative-about a'); return [a.href, a.target, document.querySelector('#narrative-about').textContent.split('Raphael Lorenzo Celis').length - 1]; })()"),
+      [origin, '_blank', 2]);
+    const linkCursor = await style('#narrative-about a', 'cursor');
+    assert.ok(linkCursor.includes('data:image/svg+xml'));
+    console.log('About link styling verified');
+    const aboutLink = await rect('#narrative-about a');
+    await mouse('mouseMoved', aboutLink.x + aboutLink.width / 2, aboutLink.y + aboutLink.height / 2);
+    const hoverCursor = await style('#narrative-about a', 'cursor');
+    assert.ok(hoverCursor.includes('data:image/svg+xml'));
+    assert.notEqual(hoverCursor, linkCursor);
+    console.log('Custom cursor hover verified');
+    await screenshot('about');
+    console.log('About screenshot captured');
+    await click('#narrative-next');
     await click('#play-game');
     assert.equal(await style('#narrative-next', 'textDecorationLine'), 'underline');
+    await screenshot('dialogue');
+    console.log('Dialogue verified');
     const initial = await evaluate('officeProfile.snapshot().camera');
     await click('#narrative-skip');
     assert.equal(await evaluate("document.querySelector('#investigation-objective p').textContent"),
       'Examine the objects around the office, gather clues, and determine which LIS track they point to.');
     await screenshot('objective-desktop');
+    console.log('Objective and camera verified');
+    const desktopObjective = await rect('#investigation-objective');
+    const hamburger = await rect('#pause-open');
+    assert.ok(desktopObjective.y >= hamburger.bottom);
     await mouse('mousePressed', 300, 120, { button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mouseMoved', 390, 155, { button: 'left', buttons: 1 });
     await mouse('mouseReleased', 390, 155, { button: 'left', clickCount: 1 });
@@ -136,6 +172,8 @@ try {
     await clickAt('#pause-open');
     assert.equal(await style('[data-action="resume"]', 'textDecorationLine'), 'none');
     assert.equal(await evaluate("!!document.querySelector('[data-action=controls]')"), false);
+    await screenshot('pause');
+    console.log('Pause menu verified');
     await click('[data-action="menu"]');
     await click('[data-action="confirm"]');
     await click('#play-game');
@@ -144,46 +182,107 @@ try {
     await click('#narrative-skip');
     await clickAt('#journal-open');
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
+    for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 768], [390, 844], [844, 390]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+      await settle();
+      const notebook = await rect('#journal-ui');
+      assert.ok(Math.abs(notebook.x + notebook.width / 2 - width / 2) < 1, 'Journal is not horizontally centered.');
+      const availableTop = desktopObjective.bottom + 12;
+      const availableBottom = height - 16;
+      assert.ok(Math.abs(notebook.y + notebook.height / 2 - (availableTop + availableBottom) / 2) < 2,
+        'Journal is not centered in the unobstructed vertical area.');
+      assert.ok(notebook.height > 160 && notebook.x >= 0 && notebook.right <= width);
+      const journalToggle = await rect('#journal-open');
+      assert.ok(journalToggle.x >= notebook.x + notebook.width / 2, 'Open journal toggle should sit on the empty right page edge.');
+      const lastTrack = await rect('#journal-tracks .track-entry:last-child');
+      assert.ok(!(journalToggle.x < lastTrack.right && journalToggle.right > lastTrack.x
+        && journalToggle.y < lastTrack.bottom && journalToggle.bottom > lastTrack.y),
+      'Journal toggle overlaps the last visible track entry.');
+      assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
+      assert.equal(await style('#office', 'filter'), 'blur(9px)');
+      if (width === 1280 || width === 390) await screenshot('journal-' + width + 'x' + height);
+    }
+    console.log('Journal responsive geometry verified');
+    assert.equal(await style('#narrative-ui', 'backdropFilter'), 'none');
+    assert.equal(await style('#pause-menu', 'backdropFilter'), 'blur(9px)');
+    assert.equal(await style('#inspection-ui', 'backdropFilter'), 'blur(9px)');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#narrative-ui'), '::backdrop').backdropFilter"), 'blur(9px)');
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#narrative-ui'), '::backdrop').backgroundColor"),
+      await style('#inspection-ui', 'backgroundColor'));
+    assert.equal(await style('#pause-menu', 'backgroundColor'), await style('#inspection-ui', 'backgroundColor'));
     await click('[data-status="confirmed"]');
     const green = await style('.evidence-entry[data-mark="confirmed"] .evidence-mark', 'color');
     assert.equal(await style('.track-entry[data-supported="true"] .track-state', 'color'), green);
     await click('[data-status="eliminated"]');
     const red = await style('.evidence-entry[data-mark="eliminated"] .evidence-mark', 'color');
     assert.equal(await style('.track-entry[data-track-status="eliminated"] .track-state', 'color'), red);
-    await screenshot('journal-colors');
     await clickAt('#journal-open');
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
     await key('j', 'KeyJ', 74);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    console.log('Journal button and J shortcut verified');
     await key('j', 'KeyJ', 74);
-    const points = await evaluate('officeProfile.targets()');
+    let points = await evaluate('officeProfile.targets()');
     assert.ok(points.length);
-    const [w, h] = await evaluate('[innerWidth,innerHeight]');
-    const x = (points[0].x + 1) * w / 2;
-    const y = (1 - points[0].y) * h / 2;
+    let [w, h] = await evaluate('[innerWidth,innerHeight]');
+    let x = (points[0].x + 1) * w / 2;
+    let y = (1 - points[0].y) * h / 2;
     await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
     await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
     await wait('officeProfile.snapshot().inspecting');
-    await mouse('mouseMoved', w / 2, h / 2);
-    await wait("document.querySelector('#scene-cursor').textContent.includes('Scroll to zoom')");
-    for (const [width, height] of [[390, 844], [844, 390]]) {
-      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-      await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 768], [390, 844], [844, 390]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+      if (width < 700) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
       await settle();
-      const hint = await rect('.inspection-touch-hint');
-      const journal = await rect('#journal-open');
-      const objective = await rect('#investigation-objective');
-      assert.ok(hint.bottom <= journal.y && hint.x >= 0 && hint.right <= width);
-      assert.ok(objective.y >= 0 && objective.bottom <= height && objective.right <= width,
-        JSON.stringify({ width, height, objective, viewport: await evaluate('[innerWidth, innerHeight, scrollX, scrollY, visualViewport?.scale]') }));
-      assert.equal(await style('#scene-cursor', 'display'), 'none');
-      await screenshot('inspection-' + width + 'x' + height);
+      const label = await rect('#inspection-heading');
+      assert.ok(Math.abs(label.x + label.width / 2 - width / 2) < 1, 'Inspection label is not viewport-centered.');
+      assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
+      assert.ok((await rect('#close-inspection')).x > width / 2);
+      if (width < 700) {
+        const hint = await rect('.inspection-touch-hint');
+        const journalButton = await rect('#journal-open');
+        assert.ok(hint.bottom <= journalButton.y && hint.x >= 0 && hint.right <= width);
+        assert.equal(await style('#scene-cursor', 'display'), 'none');
+      }
+      assert.equal(await style('#inspection-ui', 'backdropFilter'), 'blur(9px)');
+      if (width === 1280 || width === 390) await screenshot('inspection-' + width + 'x' + height);
     }
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await settle();
+    [w, h] = await evaluate('[innerWidth,innerHeight]');
+    assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
+    assert.ok((await rect('#close-inspection')).x > w / 2);
     await clickAt('#journal-open');
     assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    const mobileObjective = await rect('#investigation-objective');
+    assert.deepEqual(mobileObjective, desktopObjective);
     await clickAt('#journal-open');
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
+    assert.deepEqual(await rect('#investigation-objective'), mobileObjective);
+    points = await evaluate('officeProfile.targets()');
+    const desktopTarget = points[0];
+    x = (desktopTarget.x + 1) * w / 2;
+    y = (1 - desktopTarget.y) * h / 2;
+    await mouse('mouseMoved', x, y);
+    await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+    await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    await wait('officeProfile.snapshot().inspecting');
+    await clickAt('#pause-open');
+    assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
+    assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
+    await click('[data-action="resume"]');
+    await clickAt('#pause-open');
+    await click('[data-action="menu"]');
+    await click('[data-action="confirm"]');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await settle();
+    await click('#about-game');
+    const link = await rect('#narrative-about a');
+    assert.ok(link.y >= 0 && link.bottom <= 844 && link.right <= 390);
+    await screenshot('about-mobile');
     console.log('Refinement browser checks passed. Screenshots: ' + artifacts);
   } else {
   if (!measureOnly) await screenshot('01-menu');

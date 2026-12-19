@@ -1,4 +1,4 @@
-export function createMenus({ document: doc = document, window: win = window, canPause, onPause, onRestart, onMenu, onAbout }) {
+export function createMenus({ document: doc = document, window: win = window, canPause, canPauseFromKeyboard = () => true, onPause, onRestart, onMenu, onAbout }) {
   const main = doc.querySelector('#main-menu');
   const play = doc.querySelector('#play-game');
   const pause = doc.querySelector('#pause-menu');
@@ -60,7 +60,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
   win.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.repeat || event.key !== 'Escape') return;
     if (screen === 'pause') { event.preventDefault(); resume(); }
-    else if (screen === 'game' && canPause()) { event.preventDefault(); openPause(); }
+    else if (screen === 'game' && canPauseFromKeyboard() && canPause()) { event.preventDefault(); openPause(); }
   });
   return {
     bindPlay(callback) { startGame = callback; },

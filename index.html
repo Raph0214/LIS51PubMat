@@ -4,11 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>LIS Investigation</title>
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #202120; color: #eeeae0; }
+      #office { position: fixed; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+      #status {
+        position: fixed; z-index: 10; inset: 0; display: grid; place-content: center; justify-items: center;
+        gap: 0.8rem; padding: 1.5rem; background: #202120; color: #eeeae0;
+        font: 1rem/1.4 'EB Garamond', Georgia, serif; text-align: center;
+      }
+      #status::before {
+        content: ''; width: 1.2rem; height: 1.2rem; border: 1px solid #77786a;
+        border-top-color: #eeeae0; border-radius: 50%;
+      }
+    </style>
   </head>
 
   <body>
     <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
-    <div id="status" role="status">Loading office…</div>
+    <div id="status" role="status"><span>Loading office…</span></div>
     <section id="main-menu" aria-label="Main menu" hidden>
       <button id="play-game" type="button" disabled>Play</button>
       <button id="about-game" type="button">About</button>
@@ -17,12 +30,12 @@
     <nav id="office-actions" aria-label="Office controls" hidden>
       <button id="journal-open" type="button" aria-haspopup="dialog" aria-controls="journal-ui" aria-expanded="false">Journal <kbd>J</kbd></button>
       <button id="pause-open" type="button" aria-label="Pause menu" aria-haspopup="dialog"><span class="hamburger" aria-hidden="true"></span></button>
-      <aside id="investigation-objective" aria-labelledby="objective-title">
-        <h2 id="objective-title">Objective</h2>
-        <p>Examine the objects around the office, gather clues, and determine which LIS track they point to.</p>
-      </aside>
     </nav>
-    <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
+    <aside id="investigation-objective" aria-labelledby="objective-title">
+      <h2 id="objective-title">Objective</h2>
+      <p>Examine the objects around the office, gather clues, and determine which LIS track they point to.</p>
+    </aside>
+    <section id="inspection-ui" hidden role="dialog" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
       <div id="inspection-heading">
         <h1 id="inspection-title"></h1>
@@ -37,7 +50,6 @@
           <h1 id="journal-title">Investigation journal</h1>
           <button id="journal-close" type="button">Close <kbd>Esc</kbd></button>
         </header>
-        <div id="journal-objective-slot"></div>
         <div class="journal-pages">
         <section id="evidence-panel" class="journal-page" aria-labelledby="evidence-title">
           <h2 id="evidence-title">Evidence</h2>
@@ -70,9 +82,10 @@
           <h3>Gameplay Inspiration</h3>
           <p>Phasmophobia</p>
           <h3>3D Modeling</h3>
-          <p>[Game Creator]</p>
+          <p>Raphael Lorenzo Celis</p>
           <h3>Programming and Development</h3>
-          <p>[Game Creator]<br>With assistance from OpenAI Codex</p>
+          <p>Raphael Lorenzo Celis<br>With assistance from OpenAI Codex</p>
+          <p class="repository-link"><a href="https://github.com/Raph0214/LIS51PubMat" target="_blank" rel="noopener noreferrer">GitHub Repository</a></p>
         </section>
         <p id="narrative-loading" role="status" hidden></p>
         <div class="narrative-actions">
