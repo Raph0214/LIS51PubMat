@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createJournal } from '../src/journal/index.js';
+import { createJournal as createJournalInterface } from '../src/journal/index.js';
 import { EVIDENCE_NAMES, createEvidenceStatuses } from '../src/journal/evidence.js';
 import { createInteraction } from '../src/interaction/index.js';
 import * as THREE from 'three';
+
+const design = readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
+function createJournal(options) {
+  return createJournalInterface({ design, ...options });
+}
 
 function journalFixture() {
   const elements = new Map();
@@ -110,6 +115,32 @@ test('manual decisions stay independent and survive tabs and reopening until res
   assert.deepEqual(evidenceControls(get).rows.map((row) => row.status.textContent), Array(5).fill('Unmarked'));
 });
 
+test('track results update live, persist across journal navigation and reset', () => {
+  const { doc, win, get } = journalFixture();
+  const journal = createJournal({ document: doc, window: win });
+  const controls = evidenceControls(get);
+  const tracks = get('#journal-tracks');
+  const summary = get('#track-summary');
+  assert.equal((tracks.innerHTML.match(/data-track-status="possible"/g) ?? []).length, 6);
+  controls.choose(0, 'confirmed');
+  controls.choose(1, 'confirmed');
+  assert.equal((tracks.innerHTML.match(/data-track-status="possible"/g) ?? []).length, 2);
+  controls.choose(3, 'confirmed');
+  assert.equal((tracks.innerHTML.match(/data-track-status="eliminated"/g) ?? []).length, 6);
+  assert.equal(summary.textContent, 'No tracks match your evidence decisions.');
+  get('#tracks-tab').emit('click');
+  get('#journal-open').emit('click');
+  get('#journal-close').emit('click');
+  get('#journal-open').emit('click');
+  assert.equal(summary.textContent, 'No tracks match your evidence decisions.');
+  get('#evidence-tab').emit('click');
+  controls.choose(3, 'unmarked');
+  assert.equal(summary.textContent, '2 of 6 tracks possible.');
+  journal.resetEvidence();
+  assert.equal((tracks.innerHTML.match(/data-track-status="possible"/g) ?? []).length, 6);
+  assert.equal(summary.textContent, '6 of 6 tracks possible.');
+});
+
 test('inspecting a clue leaves journal decisions unchanged', () => {
   const { doc, win, get } = journalFixture();
   const oldDocument = globalThis.document;
@@ -186,7 +217,7 @@ test('tabs show all entries and evidence controls', () => {
   assert.equal((evidence.match(/class="journal-status" aria-live="polite">Unmarked/g) ?? []).length, 5);
   assert.equal((evidence.match(/data-status="confirmed"/g) ?? []).length, 5);
   assert.equal((evidence.match(/data-status="crossed-off"/g) ?? []).length, 5);
-  assert.equal((tracks.match(/Unmarked/g) ?? []).length, 6);
+  assert.equal((tracks.match(/Possible/g) ?? []).length, 6);
   get('#tracks-tab').emit('click');
   assert.equal(get('#evidence-panel').hidden, true);
   assert.equal(get('#tracks-panel').hidden, false);

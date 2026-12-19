@@ -42,7 +42,9 @@ Press J or use the Journal button to open and close the journal. Escape and the 
 
 The Evidence tab lists the five possible clue objects with illustrations. Players manually choose Unmarked, Confirmed, or Crossed Off for each clue. Confirmed means the player believes the clue is relevant to the target track. Crossed Off means the player believes it is the distractor.
 
-Inspecting a clue leaves its status unchanged. Evidence decisions persist while switching tabs or closing the journal. Starting a new investigation resets all five clues to Unmarked. The Tracks tab lists all six tracks with read only statuses. The notebook layout adapts to smaller screens.
+Inspecting a clue leaves its status unchanged. Evidence decisions persist while switching tabs or closing the journal. Starting a new investigation resets all five clues to Unmarked. The notebook layout adapts to smaller screens.
+
+The Tracks tab shows each track as Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Crossed Off clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation. Conflicting decisions can eliminate every track. The journal displays that outcome and leaves the evidence unchanged.
 
 ## CLUE SYSTEM
 

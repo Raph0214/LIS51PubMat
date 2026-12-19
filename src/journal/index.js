@@ -1,5 +1,5 @@
-import { TRACKS } from '../props/catalog.js';
 import { createEvidenceStatuses, EVIDENCE_NAMES, EVIDENCE_STATUSES } from './evidence.js';
+import { readClueMatrix, deduceTracks } from './deduction.js';
 
 const drawings = [
   '<path d="M12 9h27v36H14a4 4 0 0 1-4-4V13a4 4 0 0 1 2-4Z"/><path d="M16 9v32m-6 0h29m-18-22h12m-12 5h9"/>',
@@ -23,10 +23,10 @@ function renderEvidence(statuses) {
   }).join('');
 }
 
-function renderTracks() {
-  return TRACKS.map((name, index) => `<li class="journal-entry">
+function renderTracks(tracks) {
+  return tracks.map(({ name, status }, index) => `<li class="journal-entry track-entry" data-track-status="${status}">
     <span class="journal-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-    <span class="journal-entry-name">${name}</span><span class="journal-status">Unmarked</span>
+    <span class="journal-entry-name">${name}</span><span class="journal-status">${status === 'possible' ? 'Possible' : 'Eliminated'}</span>
   </li>`).join('');
 }
 
@@ -34,16 +34,27 @@ function isTextInput(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
 }
 
-export function createJournal({ canOpen = () => true, document: doc = document, window: win = window } = {}) {
+export function createJournal({ design, canOpen = () => true, document: doc = document, window: win = window } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const openButton = doc.querySelector('#journal-open');
   const closeButton = doc.querySelector('#journal-close');
   const tabs = [doc.querySelector('#evidence-tab'), doc.querySelector('#tracks-tab')];
   const panels = [doc.querySelector('#evidence-panel'), doc.querySelector('#tracks-panel')];
   const statuses = createEvidenceStatuses();
+  const matrix = readClueMatrix(design);
   const evidenceList = doc.querySelector('#journal-evidence');
+  const tracksList = doc.querySelector('#journal-tracks');
+  const trackSummary = doc.querySelector('#track-summary');
   evidenceList.innerHTML = renderEvidence(statuses);
-  doc.querySelector('#journal-tracks').innerHTML = renderTracks();
+  function updateTracks() {
+    const tracks = deduceTracks(matrix, statuses);
+    const possible = tracks.filter((track) => track.status === 'possible').length;
+    tracksList.innerHTML = renderTracks(tracks);
+    trackSummary.textContent = possible === 0
+      ? 'No tracks match your evidence decisions.'
+      : `${possible} of ${tracks.length} tracks possible.`;
+  }
+  updateTracks();
   let activeTab = 0;
   let previousFocus;
 
@@ -58,6 +69,7 @@ export function createJournal({ canOpen = () => true, document: doc = document, 
     for (const action of row.querySelectorAll('button[data-status]')) {
       action.setAttribute('aria-pressed', String(action.dataset.status === status));
     }
+    updateTracks();
   });
 
   function selectTab(index, focus = false) {
@@ -111,6 +123,7 @@ export function createJournal({ canOpen = () => true, document: doc = document, 
     resetEvidence() {
       statuses.reset();
       evidenceList.innerHTML = renderEvidence(statuses);
+      updateTracks();
     },
   };
 }

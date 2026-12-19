@@ -197,6 +197,26 @@
   border-color: #694a35;
 }
 
+.track-summary {
+  margin: 0.75rem 0 0;
+  color: #594331;
+}
+
+.track-entry[data-track-status="possible"] .journal-status {
+  color: #355b39;
+  border-color: #608064;
+}
+
+.track-entry[data-track-status="eliminated"] .journal-status {
+  color: #854333;
+  border-color: #a66c5c;
+}
+
+.track-entry[data-track-status="eliminated"] .journal-entry-name {
+  color: #705c4d;
+  text-decoration: line-through;
+}
+
 #journal-ui :focus-visible {
   outline: 2px solid #80502c;
   outline-offset: 2px;

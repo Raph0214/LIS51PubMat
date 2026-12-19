@@ -30,7 +30,7 @@ camera.lookAt(0, 1.5, -1);
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
 let interaction;
-const journal = createJournal({ canOpen: () => !interaction || interaction.canOpenJournal() });
+const journal = createJournal({ design, canOpen: () => !interaction || interaction.canOpenJournal() });
 
 function resize() {
   const width = window.innerWidth;
