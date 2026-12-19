@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import lutUrl from '../assets/blender-agx-srgb.rgba16f?url';
+const lutUrl = new URL('../assets/blender-agx-srgb.rgba16f', import.meta.url).href;
 
 export function addBlenderColorOutput(composer) {
   // Keep the standard output available while the table loads.

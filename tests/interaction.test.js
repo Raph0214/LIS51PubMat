@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { horizontalLookLimit, createCameraLook } from '../src/interaction/cameraLook.js';
 import { createTargeting } from '../src/interaction/targeting.js';
 import { createInteraction } from '../src/interaction/index.js';
+import { createInspectionScene } from '../src/interaction/inspection.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { readFileSync } from 'node:fs';
 
 test('horizontal view edge reaches the door midpoint at common aspect ratios', () => {
@@ -15,20 +17,14 @@ test('horizontal view edge reaches the door midpoint at common aspect ratios', (
 });
 
 test('mouse look keeps the camera fixed and preserves pitch bounds', () => {
-  const listeners = new Map();
-  const canvas = {
-    addEventListener: (name, handler) => listeners.set(name, handler),
-    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
-  };
   const camera = new THREE.PerspectiveCamera(90, 16 / 9);
   camera.position.set(0, 1.5, 0.5);
-  const look = createCameraLook(camera, canvas);
-  for (const [y, pitch] of [[0, 45], [100, -75]]) {
-    listeners.get('pointermove')({ clientX: 100, clientY: y });
-    for (let i = 0; i < 100; i++) look.update(0.05);
+  const look = createCameraLook(camera);
+  for (const [dy, pitch] of [[100, 45], [-200, -75]]) {
+    look.rotate(100, dy, 100, 100);
     const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
     assert.ok(Math.abs(THREE.MathUtils.radToDeg(rotation.x) - pitch) < 0.01);
-    assert.ok(Math.abs(rotation.y + horizontalLookLimit(camera)) < 0.01);
+    assert.ok(Math.abs(rotation.y - horizontalLookLimit(camera)) < 0.01);
     assert.deepEqual(camera.position.toArray(), [0, 1.5, 0.5]);
   }
 });
@@ -52,6 +48,7 @@ test('hover highlights without a label and inspection shows the label until clos
     const listeners = new Map();
     return {
       hidden: true, textContent: '',
+      classList: { add() {}, remove() {} },
       addEventListener: (name, handler) => listeners.set(name, handler),
       emit: (name, event = {}) => listeners.get(name)?.(event),
       focus() {},
@@ -68,7 +65,9 @@ test('hover highlights without a label and inspection shows the label until clos
   globalThis.window = element();
   try {
     const root = new THREE.Group();
-    const prop = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    const prop = new THREE.Group();
+    prop.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+    prop.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial()));
     prop.position.z = -3;
     prop.userData = { type: 'track', label: 'Ledger' };
     root.add(prop);
@@ -84,12 +83,45 @@ test('hover highlights without a label and inspection shows the label until clos
     canvas.emit('pointermove', { clientX: 50, clientY: 50 });
     interaction.update(0.04);
     assert.equal(highlighted, prop);
+    const outline = new OutlinePass(new THREE.Vector2(100, 100), root, camera, [highlighted]);
+    outline._updateSelectionCache();
+    assert.equal(outline._selectionCache.size, 2);
+    outline.dispose();
     assert.equal(elements.get('#inspection-ui').hidden, true);
     assert.equal(elements.get('#inspection-title').textContent, '');
     globalThis.window.emit('keydown', { key: 'e' });
     assert.equal(elements.get('#inspection-title').textContent, 'Ledger');
     assert.equal(elements.get('#inspection-ui').hidden, false);
     assert.equal(highlighted, null);
+    globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
+    assert.equal(elements.get('#inspection-ui').hidden, true);
+    assert.equal(disposed, true);
+
+    const pointer = (pointerType, x, y) => ({ pointerType, pointerId: 1, button: 0, clientX: x, clientY: y });
+    for (const type of ['mouse', 'touch']) {
+      const before = camera.quaternion.clone();
+      canvas.emit('pointermove', pointer(type, 60, 50));
+      assert.ok(camera.quaternion.equals(before));
+      canvas.emit('pointerdown', pointer(type, 50, 50));
+      canvas.emit('pointermove', pointer(type, 75, 50));
+      canvas.emit('pointerup', pointer(type, 75, 50));
+      assert.ok(!camera.quaternion.equals(before));
+      assert.equal(elements.get('#inspection-ui').hidden, true);
+      const released = camera.quaternion.clone();
+      canvas.emit('pointermove', pointer(type, 80, 50));
+      assert.ok(camera.quaternion.equals(released));
+    }
+    camera.quaternion.identity();
+    canvas.emit('pointerdown', pointer('touch', 50, 50));
+    canvas.emit('pointerup', pointer('touch', 50, 50));
+    assert.equal(elements.get('#inspection-ui').hidden, false);
+    globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
+    canvas.emit('pointerdown', pointer('mouse', 50, 50));
+    canvas.emit('pointercancel', pointer('mouse', 50, 50));
+    assert.equal(elements.get('#inspection-ui').hidden, true);
+    canvas.emit('pointerdown', pointer('mouse', 50, 50));
+    canvas.emit('pointerup', pointer('mouse', 50, 50));
+    assert.equal(elements.get('#inspection-ui').hidden, false);
     globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
     assert.equal(elements.get('#inspection-ui').hidden, true);
     assert.equal(disposed, true);
@@ -100,6 +132,31 @@ test('hover highlights without a label and inspection shows the label until clos
     globalThis.document = oldDocument;
     globalThis.window = oldWindow;
   }
+});
+
+test('inspection retains metallic materials, environment and office lights', () => {
+  const office = new THREE.Scene();
+  office.environment = new THREE.Texture();
+  office.environmentIntensity = 0.75;
+  office.environmentRotation.y = 1;
+  const sun = new THREE.DirectionalLight(0xffeedd, 5);
+  sun.position.set(3, 4, 5);
+  office.add(sun, sun.target);
+  const metal = new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.2, normalMap: new THREE.Texture() });
+  const object = new THREE.Mesh(new THREE.BoxGeometry(), metal);
+  object.position.set(1, 2, 3);
+  office.add(object);
+  office.updateMatrixWorld(true);
+  const { scene } = createInspectionScene(object, office, 1);
+  const model = scene.children.find(child => child.isGroup).children[0];
+  const light = scene.children.find(child => child.isDirectionalLight);
+  assert.equal(model.material, metal);
+  assert.equal(model.material.metalness, 1);
+  assert.equal(scene.environment, office.environment);
+  assert.equal(scene.environmentIntensity, office.environmentIntensity);
+  assert.equal(scene.environmentRotation.y, office.environmentRotation.y);
+  assert.equal(light.intensity, sun.intensity);
+  assert.deepEqual(light.position.clone().sub(light.target.position).toArray(), sun.position.clone().sub(sun.target.position).toArray());
 });
 
 test('inspection overlay declares a backdrop blur', () => {

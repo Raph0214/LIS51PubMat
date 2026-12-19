@@ -2,14 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>LIS Investigation</title>
   </head>
 
   <body>
     <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
     <div id="status" role="status">Loading office…</div>
-    <div id="control-hint" hidden>Move mouse to look · Click or press E to inspect</div>
+    <div id="control-hint" hidden>
+      <span class="mouse-hint">Drag to look · Click or press E to inspect</span>
+      <span class="touch-hint">Drag to look · Tap to inspect</span>
+    </div>
     <button id="new-investigation" type="button" hidden>New investigation</button>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
@@ -17,7 +20,7 @@
         <h1 id="inspection-title"></h1>
         <button id="close-inspection" type="button">Close <span>Esc</span></button>
       </header>
-      <p>Drag to rotate · Scroll to zoom</p>
+      <p><span class="mouse-hint">Drag to rotate · Scroll to zoom</span><span class="touch-hint">Drag to rotate · Pinch to zoom</span></p>
       <p id="inspection-message" hidden></p>
     </section>
     <script type="module" src="/src/main.js"></script>

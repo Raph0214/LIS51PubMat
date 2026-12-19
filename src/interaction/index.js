@@ -4,7 +4,7 @@ import { createInspection } from './inspection.js';
 import { Vector2 } from 'three';
 
 export function createInteraction({ root, props, camera, canvas, scene, effects, inspectionFactory = createInspection }) {
-  const look = createCameraLook(camera, canvas);
+  const look = createCameraLook(camera);
   const targeting = createTargeting(root, props);
   const overlay = document.querySelector('#inspection-ui');
   const inspectionCanvas = document.querySelector('#inspection-canvas');
@@ -14,12 +14,11 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
   const message = document.querySelector('#inspection-message');
   let target = null;
   let inspection = null;
-  let pointerStart = null;
+  let gesture = null;
   let targetElapsed = 0;
   let pointer = null;
 
   function updatePointer(event) {
-    if (event.pointerType === 'touch') return;
     const bounds = canvas.getBoundingClientRect();
     pointer = new Vector2(
       (event.clientX - bounds.left) / bounds.width * 2 - 1,
@@ -38,7 +37,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     const selected = target;
     select(null);
     look.setEnabled(false);
-    inspection = inspectionFactory(selected.object, inspectionCanvas, scene.environment, camera.aspect);
+    inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
     title.textContent = selected.label;
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
@@ -58,20 +57,55 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
   }
 
   canvas.addEventListener('pointerdown', (event) => {
+    if (inspection || gesture || event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
     updatePointer(event);
-    pointerStart = { x: event.clientX, y: event.clientY };
+    gesture = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      lastX: event.clientX, lastY: event.clientY, dragging: false,
+    };
+    canvas.setPointerCapture?.(event.pointerId);
   });
-  canvas.addEventListener('pointermove', updatePointer);
-  canvas.addEventListener('pointerleave', () => {
-    pointer = null;
-    select(null);
+  canvas.addEventListener('pointermove', (event) => {
+    if (gesture && event.pointerId !== gesture.id) return;
+    if (!gesture && event.pointerType === 'touch') return;
+    updatePointer(event);
+    if (!gesture) return;
+    const threshold = event.pointerType === 'touch' ? 10 : 5;
+    if (!gesture.dragging && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < threshold) return;
+    gesture.dragging = true;
+    const bounds = canvas.getBoundingClientRect();
+    look.rotate(event.clientX - gesture.lastX, event.clientY - gesture.lastY, bounds.width, bounds.height);
+    gesture.lastX = event.clientX;
+    gesture.lastY = event.clientY;
+    canvas.classList.add('dragging');
   });
-  canvas.addEventListener('click', (event) => {
-    if (inspection || !pointerStart) return;
-    if (Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) < 5) {
+  function endGesture(event, cancelled = false) {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const tap = !cancelled && !gesture.dragging
+      && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < (event.pointerType === 'touch' ? 10 : 5);
+    gesture = null;
+    canvas.classList.remove('dragging');
+    if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    const bounds = canvas.getBoundingClientRect();
+    const inside = event.clientX >= bounds.left && event.clientX <= bounds.left + bounds.width
+      && event.clientY >= bounds.top && event.clientY <= bounds.top + bounds.height;
+    if (tap && inside && !inspection) {
+      updatePointer(event);
       select(targeting.find(camera, pointer));
       open();
     }
+    if (cancelled || event.pointerType === 'touch' || !inside) {
+      pointer = null;
+      select(null);
+    }
+  }
+  canvas.addEventListener('pointerup', (event) => endGesture(event));
+  canvas.addEventListener('pointercancel', (event) => endGesture(event, true));
+  canvas.addEventListener('lostpointercapture', (event) => endGesture(event, true));
+  canvas.addEventListener('pointerleave', () => {
+    if (gesture) return;
+    pointer = null;
+    select(null);
   });
   document.querySelector('#close-inspection').addEventListener('click', close);
   window.addEventListener('keydown', (event) => {
@@ -79,7 +113,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     if (inspection && event.key === 'Escape') {
       event.preventDefault();
       close();
-    } else if (!inspection && event.key.toLowerCase() === 'e') {
+    } else if (!inspection && !gesture && event.key.toLowerCase() === 'e') {
       select(targeting.find(camera, pointer));
       open();
     }
@@ -90,7 +124,6 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
         inspection.render();
         return;
       }
-      look.update(delta);
       targetElapsed += delta;
       if (targetElapsed >= 1 / 30) {
         select(targeting.find(camera, pointer));
@@ -99,6 +132,9 @@ export function createInteraction({ root, props, camera, canvas, scene, effects,
     },
     refreshTargets() { targeting.refresh(); },
     clearTarget() { select(null); },
-    resize(aspect) { inspection?.resize(aspect); },
+    resize(aspect) {
+      look.resize();
+      inspection?.resize(aspect);
+    },
   };
 }

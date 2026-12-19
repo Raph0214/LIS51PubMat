@@ -32,9 +32,9 @@ The game features six LIS tracks, each representing a different area of informat
 
 ### Looking and inspecting
 
-Mouse movement controls the view from a fixed position. Horizontal rotation is limited so the edge of the view reaches approximately halfway across the door without revealing the back wall.
+Dragging with the mouse or a finger controls the view from a fixed position. Horizontal rotation is limited so the edge of the view reaches approximately halfway across the door without revealing the back wall.
 
-The cursor targets props for highlighting. Clicking or pressing E inspects the prop under the cursor and displays its label. Inspection keeps the office visible in the blurred background. Close or press Escape to return to the office.
+The cursor targets props for highlighting. Clicking, tapping, or pressing E inspects the targeted prop and displays its label. Inspection keeps the office visible in the blurred background. Close or press Escape to return to the office.
 
 ## CLUE SYSTEM
 

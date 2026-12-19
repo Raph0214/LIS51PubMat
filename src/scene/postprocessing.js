@@ -29,7 +29,9 @@ export function createPostProcessing(renderer, scene, camera) {
   composer.addPass(ao);
   const outline = new OutlinePass(size, scene, camera);
   outline.visibleEdgeColor.set(0xffcc83);
-  outline.hiddenEdgeColor.set(0x000000);
+  // Thin clues can intersect desktop surfaces. Keep their occluded edges
+  // faintly visible after a visible surface has been targeted.
+  outline.hiddenEdgeColor.set(0xffcc83).multiplyScalar(0.35);
   outline.edgeStrength = 2.5;
   outline.edgeThickness = 1;
   composer.addPass(outline);
