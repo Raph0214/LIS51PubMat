@@ -86,6 +86,7 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
     function reset() {
       try {
         manager.reset();
+        journal.resetEvidence();
         interaction.clearTarget();
         interaction.refreshTargets();
         renderer.shadowMap.needsUpdate = true;

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createJournal } from '../src/journal/index.js';
+import { EVIDENCE_NAMES, createEvidenceStatuses } from '../src/journal/evidence.js';
+import { createInteraction } from '../src/interaction/index.js';
+import * as THREE from 'three';
 
 function journalFixture() {
   const elements = new Map();
@@ -11,11 +14,13 @@ function journalFixture() {
     const attributes = new Map();
     return {
       open: false, hidden: false, innerHTML: '',
-      addEventListener(name, handler) { listeners.set(name, handler); },
-      emit(name, event = {}) { listeners.get(name)?.(event); },
+      addEventListener(name, handler) { listeners.set(name, [...(listeners.get(name) ?? []), handler]); },
+      emit(name, event = {}) { for (const handler of listeners.get(name) ?? []) handler(event); },
       setAttribute(name, value) { attributes.set(name, value); },
       getAttribute(name) { return attributes.get(name); },
       focus() { doc.activeElement = this; },
+      classList: { add() {}, remove() {} },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; },
       showModal() { this.open = true; },
       close() { this.open = false; this.emit('close'); },
     };
@@ -52,6 +57,106 @@ test('journal opens and closes with keyboard and visible controls', () => {
   assert.equal(journal.isOpen, false);
 });
 
+function evidenceControls(get) {
+  const list = get('#journal-evidence');
+  const rows = [...list.innerHTML.matchAll(/<li[^>]*data-evidence="(\d+)"[^>]*>([\s\S]*?)<\/li>/g)].map((match) => {
+    const status = { textContent: match[2].match(/aria-live="polite">([^<]+)/)[1] };
+    const row = {
+      dataset: { evidence: match[1] },
+      querySelector: () => status,
+      querySelectorAll: () => buttons,
+    };
+    const buttons = [...match[2].matchAll(/data-status="([^"]+)" aria-pressed="([^"]+)"/g)].map((button) => ({
+      dataset: { status: button[1] },
+      pressed: button[2],
+      closest(selector) { return selector === '[data-evidence]' ? row : this; },
+      setAttribute(_name, value) { this.pressed = value; },
+    }));
+    return { status, buttons };
+  });
+  list.contains = (button) => rows.some((row) => row.buttons.includes(button));
+  return {
+    rows,
+    choose(index, value) {
+      const button = rows[index].buttons.find((entry) => entry.dataset.status === value);
+      list.emit('click', { target: button });
+    },
+  };
+}
+
+test('manual decisions stay independent and survive tabs and reopening until reset', () => {
+  const { doc, win, get } = journalFixture();
+  const journal = createJournal({ document: doc, window: win });
+  const controls = evidenceControls(get);
+  assert.deepEqual(controls.rows.map((row) => row.status.textContent), Array(5).fill('Unmarked'));
+  controls.choose(0, 'confirmed');
+  assert.equal(controls.rows[0].status.textContent, 'Confirmed');
+  assert.equal(controls.rows[1].status.textContent, 'Unmarked');
+  controls.choose(1, 'confirmed');
+  controls.choose(2, 'crossed-off');
+  controls.choose(3, 'crossed-off');
+  controls.choose(0, 'unmarked');
+  assert.deepEqual(controls.rows.map((row) => row.status.textContent),
+    ['Unmarked', 'Confirmed', 'Crossed Off', 'Crossed Off', 'Unmarked']);
+  assert.equal(controls.rows[0].buttons[0].pressed, 'true');
+  get('#tracks-tab').emit('click');
+  get('#journal-open').emit('click');
+  get('#journal-close').emit('click');
+  get('#journal-open').emit('click');
+  get('#evidence-tab').emit('click');
+  assert.equal(controls.rows[1].status.textContent, 'Confirmed');
+  assert.equal(controls.rows[2].status.textContent, 'Crossed Off');
+  journal.resetEvidence();
+  assert.deepEqual(evidenceControls(get).rows.map((row) => row.status.textContent), Array(5).fill('Unmarked'));
+});
+
+test('inspecting a clue leaves journal decisions unchanged', () => {
+  const { doc, win, get } = journalFixture();
+  const oldDocument = globalThis.document;
+  const oldWindow = globalThis.window;
+  globalThis.document = doc;
+  globalThis.window = win;
+  try {
+    createJournal({ document: doc, window: win });
+    const controls = evidenceControls(get);
+    controls.choose(0, 'crossed-off');
+    const root = new THREE.Group();
+    const clue = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    clue.position.z = -3;
+    clue.userData = { type: 'track', label: 'A ledger' };
+    root.add(clue);
+    const canvas = get('#office');
+    const interaction = createInteraction({
+      root, props: new Map(), camera: new THREE.PerspectiveCamera(90, 1), canvas,
+      scene: new THREE.Scene(), effects: { highlight() {} },
+      inspectionFactory: () => ({ render() {}, dispose() {} }),
+    });
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 50 };
+    canvas.emit('pointermove', pointer);
+    interaction.update(0.04);
+    canvas.emit('pointerdown', pointer);
+    canvas.emit('pointerup', pointer);
+    assert.equal(get('#inspection-ui').hidden, false);
+    assert.deepEqual(controls.rows.map((row) => row.status.textContent),
+      ['Crossed Off', 'Unmarked', 'Unmarked', 'Unmarked', 'Unmarked']);
+  } finally {
+    globalThis.document = oldDocument;
+    globalThis.window = oldWindow;
+  }
+});
+
+test('evidence store accepts every combination and resets all clues', () => {
+  const statuses = createEvidenceStatuses();
+  for (const name of EVIDENCE_NAMES) assert.equal(statuses.get(name), 'unmarked');
+  for (const name of EVIDENCE_NAMES) statuses.set(name, 'confirmed');
+  for (const name of EVIDENCE_NAMES) assert.equal(statuses.get(name), 'confirmed');
+  for (const name of EVIDENCE_NAMES) statuses.set(name, 'crossed-off');
+  statuses.reset();
+  for (const name of EVIDENCE_NAMES) assert.equal(statuses.get(name), 'unmarked');
+  assert.throws(() => statuses.set('Unknown', 'confirmed'));
+  assert.throws(() => statuses.set('Ledger', 'unknown'));
+});
+
 test('shortcuts respect text input, modifiers and active inspection', () => {
   const { doc, win, key, get } = journalFixture();
   let allowed = false;
@@ -67,7 +172,7 @@ test('shortcuts respect text input, modifiers and active inspection', () => {
   assert.equal(journal.isOpen, false);
 });
 
-test('tabs show all entries with read only status placeholders', () => {
+test('tabs show all entries and evidence controls', () => {
   const { doc, win, get } = journalFixture();
   createJournal({ document: doc, window: win });
   const evidence = get('#journal-evidence').innerHTML;
@@ -78,7 +183,9 @@ test('tabs show all entries with read only status placeholders', () => {
   for (const name of ['Librarianship', 'Archiving', 'Information Technology', 'Health Information', 'Legal Information', 'Finance']) {
     assert.ok(tracks.includes(name));
   }
-  assert.equal((evidence.match(/Unmarked/g) ?? []).length, 5);
+  assert.equal((evidence.match(/class="journal-status" aria-live="polite">Unmarked/g) ?? []).length, 5);
+  assert.equal((evidence.match(/data-status="confirmed"/g) ?? []).length, 5);
+  assert.equal((evidence.match(/data-status="crossed-off"/g) ?? []).length, 5);
   assert.equal((tracks.match(/Unmarked/g) ?? []).length, 6);
   get('#tracks-tab').emit('click');
   assert.equal(get('#evidence-panel').hidden, true);

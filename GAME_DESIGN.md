@@ -40,7 +40,9 @@ The cursor targets props for highlighting. Clicking, tapping, or pressing E insp
 
 Press J or use the Journal button to open and close the journal. Escape and the Close button also close it. Journal shortcuts are inactive while typing in a text field or inspecting an object.
 
-The Evidence tab lists the five possible clue objects with illustrations and an unmarked status. The Tracks tab lists all six LIS tracks with an unmarked status. Statuses are read only for now. The notebook layout adapts to smaller screens.
+The Evidence tab lists the five possible clue objects with illustrations. Players manually choose Unmarked, Confirmed, or Crossed Off for each clue. Confirmed means the player believes the clue is relevant to the target track. Crossed Off means the player believes it is the distractor.
+
+Inspecting a clue leaves its status unchanged. Evidence decisions persist while switching tabs or closing the journal. Starting a new investigation resets all five clues to Unmarked. The Tracks tab lists all six tracks with read only statuses. The notebook layout adapts to smaller screens.
 
 ## CLUE SYSTEM
 

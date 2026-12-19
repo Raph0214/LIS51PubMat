@@ -1,18 +1,26 @@
 import { TRACKS } from '../props/catalog.js';
+import { createEvidenceStatuses, EVIDENCE_NAMES, EVIDENCE_STATUSES } from './evidence.js';
 
-const evidence = [
-  ['Ledger', '<path d="M12 9h27v36H14a4 4 0 0 1-4-4V13a4 4 0 0 1 2-4Z"/><path d="M16 9v32m-6 0h29m-18-22h12m-12 5h9"/>'],
-  ['Audit Trail', '<path d="M13 7h22l7 7v31H13z"/><path d="M35 7v8h7M18 19h14m-14 6h10m-10 6h8"/><circle cx="34" cy="34" r="6"/><path d="m31 34 2 2 4-5"/>'],
-  ['Statistical Report', '<path d="M12 7h23l7 7v31H12zM35 7v8h7"/><path d="M18 36h18m-16-3v-7h4v7m3 0V20h4v13m3 0V16h4v17"/>'],
-  ['Membership Agreement', '<path d="M12 7h23l7 7v31H12zM35 7v8h7M18 19h15m-15 6h15"/><path d="M18 37c4-7 7-8 6-4s3 1 5-1 2 4 7 1"/>'],
-  ['Preservation Sleeve', '<path d="M8 15h14l4 5h18v23H8z"/><path d="M14 15V8h22v12M13 26h25m-25 5h17"/>'],
+const drawings = [
+  '<path d="M12 9h27v36H14a4 4 0 0 1-4-4V13a4 4 0 0 1 2-4Z"/><path d="M16 9v32m-6 0h29m-18-22h12m-12 5h9"/>',
+  '<path d="M13 7h22l7 7v31H13z"/><path d="M35 7v8h7M18 19h14m-14 6h10m-10 6h8"/><circle cx="34" cy="34" r="6"/><path d="m31 34 2 2 4-5"/>',
+  '<path d="M12 7h23l7 7v31H12zM35 7v8h7"/><path d="M18 36h18m-16-3v-7h4v7m3 0V20h4v13m3 0V16h4v17"/>',
+  '<path d="M12 7h23l7 7v31H12zM35 7v8h7M18 19h15m-15 6h15"/><path d="M18 37c4-7 7-8 6-4s3 1 5-1 2 4 7 1"/>',
+  '<path d="M8 15h14l4 5h18v23H8z"/><path d="M14 15V8h22v12M13 26h25m-25 5h17"/>',
 ];
 
-function renderEvidence() {
-  return evidence.map(([name, drawing]) => `<li class="journal-entry">
-    <svg class="journal-icon" viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>
-    <span class="journal-entry-name">${name}</span><span class="journal-status">Unmarked</span>
-  </li>`).join('');
+function renderEvidence(statuses) {
+  return EVIDENCE_NAMES.map((name, index) => {
+    const current = statuses.get(name);
+    const label = EVIDENCE_STATUSES.find((entry) => entry.value === current).label;
+    const actions = EVIDENCE_STATUSES.map(({ value, label: action }) =>
+      `<button type="button" data-status="${value}" aria-pressed="${value === current}">${action}</button>`).join('');
+    return `<li class="journal-entry evidence-entry" data-evidence="${index}">
+    <svg class="journal-icon" viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawings[index]}</svg>
+    <span class="journal-entry-name">${name}</span><span class="journal-status" aria-live="polite">${label}</span>
+    <div class="evidence-actions" role="group" aria-label="Status for ${name}">${actions}</div>
+  </li>`;
+  }).join('');
 }
 
 function renderTracks() {
@@ -32,10 +40,25 @@ export function createJournal({ canOpen = () => true, document: doc = document, 
   const closeButton = doc.querySelector('#journal-close');
   const tabs = [doc.querySelector('#evidence-tab'), doc.querySelector('#tracks-tab')];
   const panels = [doc.querySelector('#evidence-panel'), doc.querySelector('#tracks-panel')];
-  doc.querySelector('#journal-evidence').innerHTML = renderEvidence();
+  const statuses = createEvidenceStatuses();
+  const evidenceList = doc.querySelector('#journal-evidence');
+  evidenceList.innerHTML = renderEvidence(statuses);
   doc.querySelector('#journal-tracks').innerHTML = renderTracks();
   let activeTab = 0;
   let previousFocus;
+
+  evidenceList.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-status]');
+    if (!button || !evidenceList.contains(button)) return;
+    const row = button.closest('[data-evidence]');
+    const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
+    const status = button.dataset.status;
+    statuses.set(name, status);
+    row.querySelector('.journal-status').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === status).label;
+    for (const action of row.querySelectorAll('button[data-status]')) {
+      action.setAttribute('aria-pressed', String(action.dataset.status === status));
+    }
+  });
 
   function selectTab(index, focus = false) {
     activeTab = index;
@@ -83,5 +106,11 @@ export function createJournal({ canOpen = () => true, document: doc = document, 
       else open();
     }
   });
-  return { get isOpen() { return dialog.open; } };
+  return {
+    get isOpen() { return dialog.open; },
+    resetEvidence() {
+      statuses.reset();
+      evidenceList.innerHTML = renderEvidence(statuses);
+    },
+  };
 }
