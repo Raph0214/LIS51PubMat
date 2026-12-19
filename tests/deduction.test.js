@@ -27,12 +27,12 @@ test('the documented matrix supplies the six track associations', () => {
   assert.throws(() => readClueMatrix(design.replace('### Clue Matrix', '### Missing Matrix')));
 });
 
-test('confirmed, crossed off and unmarked decisions filter tracks', () => {
+test('confirmed, eliminated and unmarked decisions filter tracks', () => {
   const evidence = createEvidenceStatuses();
   assert.deepEqual(possible(evidence), TRACKS);
   evidence.set('Ledger', 'confirmed');
   assert.deepEqual(possible(evidence), [TRACKS[0], TRACKS[1], TRACKS[3], TRACKS[5]]);
-  evidence.set('Audit Trail', 'crossed-off');
+  evidence.set('Audit Trail', 'eliminated');
   assert.deepEqual(possible(evidence), [TRACKS[0], TRACKS[3]]);
   evidence.set('Ledger', 'unmarked');
   assert.deepEqual(possible(evidence), [TRACKS[0], TRACKS[3]]);
@@ -42,7 +42,7 @@ test('confirmed, crossed off and unmarked decisions filter tracks', () => {
 
 test('all combinations use only the current evidence and can eliminate every track', () => {
   const evidence = createEvidenceStatuses();
-  const values = ['unmarked', 'confirmed', 'crossed-off'];
+  const values = ['unmarked', 'confirmed', 'eliminated'];
   for (let combination = 0; combination < 3 ** EVIDENCE_NAMES.length; combination++) {
     let remaining = combination;
     for (const clue of EVIDENCE_NAMES) {

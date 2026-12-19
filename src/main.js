@@ -1,6 +1,10 @@
 import './style.css';
 import './journal/journal.css';
 import './narrative/narrative.css';
+import './menus/menus.css';
+import '@fontsource/eb-garamond/latin-400.css';
+import '@fontsource/eb-garamond/latin-500.css';
+import '@fontsource/eb-garamond/latin-600.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { inspectScene } from './scene/metadata.js';
@@ -16,12 +20,13 @@ import { createPropManager } from './props/manager.js';
 import { createJournal } from './journal/index.js';
 import { createInvestigationSession } from './investigation/session.js';
 import { createNarrative } from './narrative/index.js';
+import { createMenus } from './menus/index.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
 const OPTIONAL_CONTEXT_CHANCE = 0.5;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
 const scene = new THREE.Scene();
@@ -29,28 +34,57 @@ scene.background = new THREE.Color(0x25272c);
 const camera = new THREE.PerspectiveCamera(90, 1, 0.05, 100);
 camera.position.set(0, 1.5, 0.5);
 camera.lookAt(0, 1.5, -1);
+const menuCamera = new THREE.PerspectiveCamera(100, 1, 0.05, 100);
+menuCamera.position.set(0, 1.65, 1.35);
+menuCamera.lookAt(0, 1.5, -1.2);
 
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
+effects.setView(scene, menuCamera);
 let interaction;
 let officeReady = false;
 let resetInvestigation = () => false;
 const session = createInvestigationSession();
 const narrative = createNarrative({
   canBegin: () => officeReady,
+  onPlay() {
+    menus.game();
+    effects.setView(scene, camera);
+  },
   onBegin() {
     document.querySelector('#office-actions').hidden = false;
-    document.querySelector('#control-hint').hidden = false;
   },
-  onFinish: () => journal.open(),
+  onMenu() {
+    journal.close();
+    menus.mainMenu();
+    document.querySelector('#office-actions').hidden = true;
+    effects.highlight(null);
+    effects.setView(scene, menuCamera);
+  },
 });
 const journal = createJournal({
   design, session,
-  canOpen: () => narrative.journalAvailable && (!interaction || interaction.canOpenJournal()),
-  onNewInvestigation: () => resetInvestigation(),
+  canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
+  onNewInvestigation: () => {
+    if (!resetInvestigation()) return false;
+    narrative.resumeInvestigation();
+    return true;
+  },
   onCompleted: () => narrative.conclude(),
 });
-narrative.start();
+const menus = createMenus({
+  canPause: () => narrative.investigationActive && !session.completed && (!interaction || interaction.canOpenJournal()),
+  onPause: () => journal.close(),
+  onRestart() {
+    if (!resetInvestigation()) return false;
+    narrative.resumeInvestigation();
+    return true;
+  },
+  onMenu: () => narrative.mainMenu(),
+});
+menus.bindPlay(() => {
+  if (officeReady && resetInvestigation()) narrative.play();
+});
 
 function resize() {
   const width = window.innerWidth;
@@ -58,6 +92,8 @@ function resize() {
   renderer.setSize(width, height);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+  menuCamera.aspect = width / height;
+  menuCamera.updateProjectionMatrix();
   effects.composer.setSize(width, height);
   interaction?.resize(camera.aspect);
 }
@@ -99,11 +135,11 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
   interaction = createInteraction({
     root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
     isJournalOpen: () => journal.isOpen,
-    isInteractionBlocked: () => session.completed || !narrative.investigationActive,
+    onInspect: () => journal.close(),
+    isInteractionBlocked: () => session.completed || !narrative.investigationActive || menus.isPaused,
   });
   function startInvestigations(optionalChance) {
     const manager = createPropManager(gltf.scene, catalog, { optionalChance });
-    const button = document.querySelector('#new-investigation');
     function reset() {
       try {
         const investigation = manager.reset();
@@ -121,16 +157,11 @@ new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(a
         return false;
       }
     }
-    resetInvestigation = () => {
-      const success = reset();
-      if (success) narrative.resumeInvestigation();
-      return success;
-    };
+    resetInvestigation = reset;
     officeReady = reset();
     if (!officeReady) narrative.failLoading();
+    menus.ready(officeReady);
     narrative.refresh();
-    button.addEventListener('click', resetInvestigation);
-    button.hidden = false;
   }
   startInvestigations(OPTIONAL_CONTEXT_CHANCE);
   if (import.meta.env.DEV) {

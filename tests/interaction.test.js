@@ -48,7 +48,8 @@ test('hover highlights without a label and inspection shows the label until clos
     const listeners = new Map();
     return {
       hidden: true, textContent: '',
-      classList: { add() {}, remove() {} },
+      style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
       addEventListener: (name, handler) => listeners.set(name, handler),
       emit: (name, event = {}) => listeners.get(name)?.(event),
       focus() {},

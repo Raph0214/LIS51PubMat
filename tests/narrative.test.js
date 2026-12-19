@@ -4,47 +4,37 @@ import { TRACKS } from '../src/props/catalog.js';
 import { createNarrativeSequence } from '../src/narrative/sequence.js';
 import { createNarrative } from '../src/narrative/index.js';
 
-test('introduction, track list and instructions precede investigation access', () => {
+test('menu, introduction, instructions and credits gate investigation access', () => {
   const sequence = createNarrativeSequence();
-  for (let index = 0; index < 4; index++) {
+  assert.equal(sequence.phase, 'menu');
+  assert.equal(sequence.journalAvailable, false);
+  sequence.play();
+  for (let i = 0; i < 4; i++) {
     assert.equal(sequence.phase, 'introduction');
     assert.ok(sequence.view.message);
-    assert.equal(sequence.journalAvailable, false);
+    assert.equal(sequence.investigationActive, false);
     sequence.advance();
   }
-  assert.equal(sequence.phase, 'tracks');
   assert.deepEqual(sequence.view.tracks, TRACKS);
   sequence.advance();
-  for (let index = 0; index < 5; index++) {
-    assert.equal(sequence.phase, 'instructions');
-    assert.equal(sequence.investigationActive, false);
-    assert.equal(sequence.view.button, index === 4 ? 'Begin Investigation' : 'Next');
+  for (let i = 0; i < 5; i++) {
+    assert.equal(sequence.view.button, i === 4 ? 'Begin Investigation' : 'Next');
     sequence.advance();
   }
   assert.equal(sequence.investigationActive, true);
-  assert.equal(sequence.journalAvailable, true);
-  assert.equal(sequence.view, null);
-});
-
-test('conclusion ends at the completed state and never starts another investigation', () => {
-  const sequence = createNarrativeSequence();
-  assert.equal(sequence.conclude(), false);
-  while (!sequence.investigationActive) sequence.advance();
   assert.equal(sequence.conclude(), true);
-  for (let index = 0; index < 3; index++) {
+  for (let i = 0; i < 3; i++) {
     assert.equal(sequence.phase, 'conclusion');
     assert.equal(sequence.journalAvailable, false);
-    assert.equal(sequence.view.button, index === 2 ? 'Finish' : 'Next');
     sequence.advance();
   }
-  assert.equal(sequence.phase, 'ended');
-  assert.equal(sequence.investigationActive, false);
-  assert.equal(sequence.journalAvailable, true);
-  sequence.resume();
-  assert.equal(sequence.investigationActive, true);
+  assert.equal(sequence.view.credits, true);
+  assert.equal(sequence.view.button, 'Return to Main Menu');
+  sequence.mainMenu();
+  assert.equal(sequence.phase, 'menu');
 });
 
-test('dialogue controls wait for the office and finish without restarting', () => {
+test('dialogue waits for loading and credits return to the menu', () => {
   const elements = new Map();
   const doc = {
     querySelector(selector) {
@@ -53,7 +43,7 @@ test('dialogue controls wait for the office and finish without restarting', () =
         elements.set(selector, {
           open: false, hidden: false,
           addEventListener(name, handler) { listeners.set(name, handler); },
-          emit(name, event = {}) { listeners.get(name)?.(event); },
+          emit(name) { listeners.get(name)?.(); },
           showModal() { this.open = true; },
           close() { this.open = false; },
           focus() {},
@@ -64,22 +54,13 @@ test('dialogue controls wait for the office and finish without restarting', () =
     },
     createElement() { return {}; },
   };
-  const get = (selector) => doc.querySelector(selector);
   let ready = false;
   let began = 0;
-  let finished = 0;
-  const narrative = createNarrative({
-    document: doc, canBegin: () => ready, onBegin: () => began++, onFinish: () => finished++,
-  });
-  narrative.start();
-  const next = get('#narrative-next');
-  assert.equal(get('#narrative-ui').open, true);
-  for (let index = 0; index < 4; index++) next.emit('click');
-  assert.equal(get('#narrative-tracks').hidden, false);
-  assert.equal(get('#narrative-track-list').children.length, 6);
-  next.emit('click');
-  for (let index = 0; index < 4; index++) next.emit('click');
-  assert.equal(next.textContent, 'Begin Investigation');
+  let returned = 0;
+  const narrative = createNarrative({ document: doc, canBegin: () => ready, onBegin: () => began++, onMenu: () => returned++ });
+  narrative.play();
+  const next = doc.querySelector('#narrative-next');
+  for (let i = 0; i < 9; i++) next.emit('click');
   assert.equal(next.disabled, true);
   next.emit('click');
   assert.equal(began, 0);
@@ -87,11 +68,10 @@ test('dialogue controls wait for the office and finish without restarting', () =
   narrative.refresh();
   next.emit('click');
   assert.equal(began, 1);
-  assert.equal(get('#narrative-ui').open, false);
   narrative.conclude();
-  assert.equal(get('#narrative-ui').open, true);
-  for (let index = 0; index < 3; index++) next.emit('click');
-  assert.equal(finished, 1);
-  assert.equal(began, 1);
-  assert.equal(narrative.investigationActive, false);
+  for (let i = 0; i < 3; i++) next.emit('click');
+  assert.equal(doc.querySelector('#narrative-credits').hidden, false);
+  next.emit('click');
+  assert.equal(returned, 1);
+  assert.equal(narrative.phase, 'menu');
 });

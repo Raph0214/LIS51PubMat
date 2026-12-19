@@ -1,175 +1,128 @@
-* {
-  box-sizing: border-box;
+:root {
+  color-scheme: dark;
+  --ink: #191a19;
+  --paper: #eeeae0;
+  --muted: #c6bfb2;
+  --olive: #85886a;
+  --serif: 'EB Garamond', Georgia, serif;
+  --sans: system-ui, sans-serif;
+  font-family: var(--sans);
 }
 
-html, body {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-  background: #25272c;
-  font-family: system-ui, sans-serif;
-}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #25272c; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
+#office { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+#status { position: absolute; top: 1rem; left: 1rem; padding: 0.5rem; color: var(--paper); background: var(--ink); }
 
-#office {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-#status {
+#office-actions {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
-  padding: 0.75rem 1rem;
-  color: white;
-  background: #25272c;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-#office {
-  outline: none;
-  touch-action: none;
-  cursor: grab;
-}
-
-#office.dragging {
-  cursor: grabbing;
-}
-
-.touch-hint {
-  display: none;
-}
-
-#control-hint, #inspection-ui header, #inspection-ui p {
-  color: #f5ecdf;
-  background: #25272cdd;
-  border: 1px solid #ffffff26;
-  border-radius: 6px;
-  padding: 0.5rem 0.85rem;
-  font-size: 0.9rem;
-}
-
-#control-hint, #inspection-ui p {
-  position: absolute;
-  bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
+  inset: 0;
   pointer-events: none;
 }
+#office-actions button { pointer-events: auto; }
+#pause-open, #close-inspection {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  color: var(--paper);
+  background: #191a19b8;
+  border: 0;
+  border-radius: 3px;
+  font-size: 0.85rem;
+}
+#pause-open span, #close-inspection span { color: var(--muted); margin-left: 0.3rem; }
+#journal-open {
+  position: absolute;
+  bottom: -29px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  height: 65px;
+  padding: 0.4rem 0 1.8rem;
+  color: var(--paper);
+  background: #202120;
+  border: 1px solid #55554b;
+  border-top: 4px solid #33342f;
+  border-radius: 5px 5px 0 0;
+  box-shadow: inset 5px 0 #34352f, 0 -2px 8px #0005;
+  font-size: 0.85rem;
+}
+#journal-open span { color: var(--muted); margin-left: 0.3rem; }
+
+@media (pointer: fine) {
+  #office { cursor: none; }
+}
+#scene-cursor { position: fixed; z-index: 2; pointer-events: none; }
+.cursor-point {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 3px #000;
+  transform: translate(-50%, -50%);
+}
+.over-prop .cursor-point { outline: 1px solid var(--olive); outline-offset: 3px; }
+.cursor-prompt {
+  display: none;
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  white-space: nowrap;
+  color: var(--paper);
+  font-size: 0.78rem;
+  text-shadow: 0 1px 3px #000, 0 1px 6px #000;
+}
+.show-prompt .cursor-prompt { display: block; }
+.prompt-left .cursor-prompt { left: auto; right: 12px; }
+.prompt-above .cursor-prompt { top: auto; bottom: 12px; }
 
 #inspection-ui {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  background: #25272c22;
+  z-index: 3;
+  background: #20211f20;
   backdrop-filter: blur(9px);
+  pointer-events: none;
 }
-
-#inspection-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: auto;
-  touch-action: none;
-}
-
-#inspection-ui header {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  right: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
+#inspection-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; touch-action: none; }
 #inspection-title {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-#close-inspection {
-  pointer-events: auto;
-  color: inherit;
-  background: #ffffff12;
-  border: 1px solid #ffffff40;
-  border-radius: 4px;
-  padding: 0.45rem 0.7rem;
-  cursor: pointer;
-}
-
-#close-inspection span {
-  opacity: 0.7;
-  margin-left: 0.3rem;
-}
-
-#office-actions {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  display: flex;
-  gap: 0.5rem;
-}
-
-#office-actions button {
-  color: #f5ecdf;
-  background: #25272cdd;
-  border: 1px solid #ffffff40;
-  border-radius: 6px;
-  padding: 0.55rem 0.85rem;
-  cursor: pointer;
-}
-
-#office-actions button span {
-  margin-left: 0.3rem;
-  opacity: 0.7;
-}
-
-#inspection-ui #inspection-message {
-  bottom: 4rem;
-  max-width: min(36rem, 85vw);
-  white-space: normal;
-  line-height: 1.5;
+  top: max(8%, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 65%;
+  margin: 0;
   text-align: center;
+  color: var(--paper);
+  font: 500 clamp(1.5rem, 4vw, 2.5rem)/1.1 var(--serif);
+  text-shadow: 0 1px 5px #000a;
 }
-
-@media (pointer: coarse), (max-width: 600px) {
+#close-inspection { pointer-events: auto; }
+#inspection-ui p {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(36rem, 90%);
+  margin: 0;
+  text-align: center;
+  color: var(--paper);
+  font-size: 0.85rem;
+  text-shadow: 0 1px 4px #000;
+}
+#inspection-ui #inspection-message { bottom: 3.5rem; line-height: 1.5; }
+.touch-hint { display: none; }
+@media (pointer: coarse) {
   .mouse-hint { display: none; }
   .touch-hint { display: inline; }
-
-  #control-hint, #inspection-ui p {
-    max-width: calc(100% - 2rem);
-    white-space: normal;
-    text-align: center;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
-
-  #inspection-ui header {
-    top: max(0.5rem, env(safe-area-inset-top));
-    left: max(0.5rem, env(safe-area-inset-left));
-    right: max(0.5rem, env(safe-area-inset-right));
-    gap: 0.5rem;
-  }
-
-  #close-inspection, #new-investigation {
-    min-height: 44px;
-  }
-
-  #office-actions {
-    top: max(0.5rem, env(safe-area-inset-top));
-    right: max(0.5rem, env(safe-area-inset-right));
-  }
-
-  #office-actions button { min-height: 44px; }
-
-  #inspection-ui #inspection-message {
-    bottom: calc(3.5rem + env(safe-area-inset-bottom));
-    width: min(36rem, calc(100% - 2rem));
-  }
+}
+@media (max-width: 600px) {
+  #inspection-title { top: 15%; width: 90%; }
+  #journal-open { width: 138px; }
 }

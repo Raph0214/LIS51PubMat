@@ -5,12 +5,12 @@ const messages = {
     "When people hear Library and Information Science, they usually think of libraries and librarians.",
     "But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.",
     "From libraries and archives to hospitals, law offices, financial institutions, and the technology sector, LIS has many different fields.",
-    "These are represented by six tracks. Each one deals with information in its own context.",
+    "LIS has many different fields and areas of application. This activity focuses on six tracks, each dealing with information in a different context.",
   ],
   instructions: [
     "Around this office, you'll find several objects. Each one can give you a clue about a particular LIS track.",
     "Look around by dragging your mouse or finger. Click or tap an object to inspect it.",
-    "Use your journal to review the clues. You can confirm evidence or cross it off to narrow down the possible tracks.",
+    "Use your journal to review the clues. You can confirm or eliminate evidence to narrow down the possible tracks.",
     "Once you've made your decision, select a track and submit your answer.",
     "Take your time. You can submit your answer whenever you're ready.",
   ],
@@ -22,7 +22,7 @@ const messages = {
 };
 
 export function createNarrativeSequence() {
-  let phase = 'introduction';
+  let phase = 'menu';
   let index = 0;
 
   function advance() {
@@ -30,7 +30,7 @@ export function createNarrativeSequence() {
       index++;
     } else {
       const next = {
-        introduction: 'tracks', tracks: 'instructions', instructions: 'investigation', conclusion: 'ended',
+        introduction: 'tracks', tracks: 'instructions', instructions: 'investigation', conclusion: 'credits',
       }[phase];
       if (next) {
         phase = next;
@@ -42,6 +42,8 @@ export function createNarrativeSequence() {
 
   return {
     advance,
+    play() { if (phase === 'menu') { phase = 'introduction'; index = 0; } },
+    mainMenu() { phase = 'menu'; index = 0; },
     conclude() {
       if (phase !== 'investigation') return false;
       phase = 'conclusion';
@@ -57,6 +59,7 @@ export function createNarrativeSequence() {
     get journalAvailable() { return phase === 'investigation' || phase === 'ended'; },
     get view() {
       if (phase === 'tracks') return { tracks: TRACKS, button: 'Continue' };
+      if (phase === 'credits') return { credits: true, button: 'Return to Main Menu' };
       if (!messages[phase]) return null;
       const last = index === messages[phase].length - 1;
       const button = last && phase === 'instructions' ? 'Begin Investigation'

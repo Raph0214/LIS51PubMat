@@ -1,0 +1,45 @@
+#main-menu, #pause-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+#main-menu {
+  pointer-events: none;
+  background: linear-gradient(90deg, #15161375, transparent 55%);
+}
+#play-game, #pause-options button, #pause-details button {
+  display: block;
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  text-align: left;
+  font: 500 clamp(1.7rem, 3vw, 2.5rem)/1.15 var(--serif);
+}
+#play-game {
+  position: absolute;
+  top: 18%;
+  left: 9%;
+  pointer-events: auto;
+  min-width: 5rem;
+  min-height: 44px;
+}
+#play-game:disabled { opacity: 0.55; cursor: wait; }
+#play-game:hover:not(:disabled), #pause-options button:hover, #pause-details button:hover { color: #d0d2b1; }
+#pause-menu { background: #16171425; backdrop-filter: blur(5px); }
+body:has(#pause-menu:not([hidden])) #office-actions { visibility: hidden; }
+.pause-panel {
+  width: min(36rem, 36%);
+  height: 100%;
+  padding: 16vh 2rem 2rem 5vw;
+  background: #161714db;
+  overflow: auto;
+}
+#pause-options button, #pause-details button { margin-bottom: 0.5rem; font-size: clamp(1.35rem, 2.4vw, 2rem); }
+#pause-details h2 { font: 500 2rem/1.1 var(--serif); margin: 0 0 1rem; }
+#pause-details p { color: var(--muted); line-height: 1.5; }
+@media (max-width: 700px) {
+  #play-game { top: 15%; left: 8%; }
+  .pause-panel { width: min(70%, 24rem); padding: 12vh 1rem 1.5rem 1.25rem; }
+  #pause-options button, #pause-details button { min-height: 44px; }
+}

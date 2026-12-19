@@ -9,59 +9,52 @@
   <body>
     <canvas id="office" tabindex="0" aria-label="3D office scene"></canvas>
     <div id="status" role="status">Loading office…</div>
-    <div id="control-hint" hidden>
-      <span class="mouse-hint">Drag to look · Click or press E to inspect</span>
-      <span class="touch-hint">Drag to look · Tap to inspect</span>
+    <section id="main-menu" aria-label="Main menu">
+      <button id="play-game" type="button" disabled>Play</button>
+    </section>
+    <div id="scene-cursor" aria-hidden="true" hidden>
+      <span class="cursor-point"></span>
+      <span class="cursor-prompt">Drag to look | Click or press E to inspect</span>
     </div>
     <nav id="office-actions" aria-label="Office controls" hidden>
       <button id="journal-open" type="button" aria-haspopup="dialog">Journal <span>J</span></button>
-      <button id="new-investigation" type="button" hidden>New investigation</button>
+      <button id="pause-open" type="button" aria-label="Pause menu">Pause <span>Esc</span></button>
     </nav>
     <section id="inspection-ui" hidden role="dialog" aria-modal="true" aria-labelledby="inspection-title">
       <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
-      <header>
-        <h1 id="inspection-title"></h1>
-        <button id="close-inspection" type="button">Close <span>Esc</span></button>
-      </header>
+      <h1 id="inspection-title"></h1>
+      <button id="close-inspection" type="button">Close <span>Esc</span></button>
       <p><span class="mouse-hint">Drag to rotate · Scroll to zoom</span><span class="touch-hint">Drag to rotate · Pinch to zoom</span></p>
       <p id="inspection-message" hidden></p>
     </section>
     <dialog id="journal-ui" aria-labelledby="journal-title">
       <div class="journal-book">
-        <aside class="journal-binding">
-          <div class="journal-heading">
-            <p class="journal-kicker">Office records</p>
-            <h1 id="journal-title">Investigation journal</h1>
-          </div>
-          <div class="journal-tabs" role="tablist" aria-label="Journal sections">
-            <button id="evidence-tab" type="button" role="tab" aria-selected="true" aria-controls="evidence-panel">Evidence</button>
-            <button id="tracks-tab" type="button" role="tab" aria-selected="false" aria-controls="tracks-panel" tabindex="-1">Tracks</button>
-          </div>
+        <header class="journal-heading">
+          <h1 id="journal-title">Investigation journal</h1>
+          <button id="journal-close" type="button">Close <span>Esc</span></button>
+        </header>
+        <div class="journal-pages">
+        <section id="evidence-panel" class="journal-page" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">Evidence</h2>
+          <p class="journal-subtitle">Mark each clue according to your findings.</p>
+          <ul id="journal-evidence" class="journal-list"></ul>
+        </section>
+        <section id="tracks-panel" class="journal-page" aria-labelledby="tracks-title">
+          <h2 id="tracks-title">Tracks</h2>
+          <p class="journal-subtitle">Library and Information Science</p>
+          <p id="track-summary" class="track-summary" role="status"></p>
+          <ul id="journal-tracks" class="journal-list"></ul>
           <div id="journal-submit-controls">
             <button id="submit-answer" class="journal-action" type="button">Submit Answer</button>
             <p id="submission-feedback" class="submission-feedback" role="alert"></p>
           </div>
-        </aside>
-        <div class="journal-page">
-          <button id="journal-close" type="button">Close <span>Esc</span></button>
-          <section id="evidence-panel" role="tabpanel" aria-labelledby="evidence-tab" tabindex="0">
-            <h2>Evidence</h2>
-            <p class="journal-subtitle">Mark each clue according to your findings.</p>
-            <ul id="journal-evidence" class="journal-list"></ul>
-          </section>
-          <section id="tracks-panel" role="tabpanel" aria-labelledby="tracks-tab" tabindex="0" hidden>
-            <h2>Tracks</h2>
-            <p class="journal-subtitle">Library and Information Science</p>
-            <p id="track-summary" class="track-summary" role="status"></p>
-            <ul id="journal-tracks" class="journal-list"></ul>
-          </section>
-          <section id="journal-result" hidden aria-labelledby="result-title">
-            <p class="journal-subtitle">Investigation complete</p>
-            <h2 id="result-title" tabindex="-1"></h2>
-            <p id="result-message"></p>
-            <button id="result-new-investigation" class="journal-action" type="button">New investigation</button>
-          </section>
+        </section>
         </div>
+        <section id="journal-result" hidden aria-labelledby="result-title">
+          <h2 id="result-title" tabindex="-1"></h2>
+          <p id="result-message"></p>
+          <button id="result-new-investigation" class="journal-action" type="button">New investigation</button>
+        </section>
       </div>
     </dialog>
     <dialog id="narrative-ui" aria-label="Game dialogue">
@@ -71,10 +64,27 @@
           <h2 id="narrative-tracks-title">The six LIS tracks</h2>
           <ul id="narrative-track-list"></ul>
         </section>
+        <section id="narrative-credits" hidden aria-label="Credits">
+          <h2>Credits</h2>
+          <p>Gameplay Inspiration<br><strong>Phasmophobia</strong></p>
+          <p>3D Modeling<br><strong>[Game Creator]</strong></p>
+          <p>Programming and Development<br><strong>[Game Creator]</strong><br>With assistance from OpenAI Codex</p>
+        </section>
         <p id="narrative-loading" role="status" hidden></p>
         <button id="narrative-next" type="button">Next</button>
       </div>
     </dialog>
+    <section id="pause-menu" hidden role="dialog" aria-modal="true" aria-label="Pause menu">
+      <div class="pause-panel">
+        <div id="pause-options">
+          <button type="button" data-action="resume">Resume</button>
+          <button type="button" data-action="restart">Restart Investigation</button>
+          <button type="button" data-action="controls">Controls</button>
+          <button type="button" data-action="menu">Return to Main Menu</button>
+        </div>
+        <div id="pause-details" hidden></div>
+      </div>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

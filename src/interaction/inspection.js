@@ -49,12 +49,15 @@ export function createInspectionScene(object, office, aspect) {
 
 export function createInspection(object, canvas, office, aspect) {
   if (!viewerRenderer) {
-    viewerRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    viewerRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
     viewerRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     viewerRenderer.outputColorSpace = THREE.SRGBColorSpace;
     viewerRenderer.toneMapping = THREE.AgXToneMapping;
     const size = viewerRenderer.getSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
+    const target = new THREE.WebGLRenderTarget(size.x, size.y, {
+      type: THREE.HalfFloatType,
+      samples: Math.min(window.matchMedia('(pointer: coarse)').matches ? 2 : 4, viewerRenderer.capabilities.maxSamples),
+    });
     viewerComposer = new EffectComposer(viewerRenderer, target);
     viewerPass = new RenderPass(new THREE.Scene(), new THREE.Camera());
     viewerComposer.addPass(viewerPass);

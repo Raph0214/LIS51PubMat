@@ -3,13 +3,15 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { addBlenderColorOutput } from './blenderColor.js';
 
 export function createPostProcessing(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
   const target = new THREE.WebGLRenderTarget(size.x, size.y, {
     type: THREE.HalfFloatType,
-    samples: Math.min(4, renderer.capabilities.maxSamples),
+    samples: mobile ? Math.min(2, renderer.capabilities.maxSamples) : 0,
   });
   const composer = new EffectComposer(renderer, target);
   const renderPass = new RenderPass(scene, camera);
@@ -35,6 +37,8 @@ export function createPostProcessing(renderer, scene, camera) {
   outline.edgeStrength = 2.5;
   outline.edgeThickness = 1;
   composer.addPass(outline);
+  // SMAA also smooths shader edges. Use lighter multisampling on touch devices.
+  if (!mobile) composer.addPass(new SMAAPass());
   addBlenderColorOutput(composer);
   return {
     composer,

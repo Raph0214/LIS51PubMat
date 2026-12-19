@@ -15,6 +15,9 @@ export function createInvestigationSession() {
       selected = track;
       return true;
     },
+    clearSelection() {
+      if (!result) selected = null;
+    },
     submit() {
       if (result) return { error: 'This investigation is complete.' };
       if (!target) return { error: 'The investigation is still loading.' };

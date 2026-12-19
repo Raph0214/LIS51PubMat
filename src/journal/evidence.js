@@ -9,7 +9,7 @@ export const EVIDENCE_NAMES = [
 export const EVIDENCE_STATUSES = [
   { value: 'unmarked', label: 'Unmarked' },
   { value: 'confirmed', label: 'Confirmed' },
-  { value: 'crossed-off', label: 'Crossed Off' },
+  { value: 'eliminated', label: 'Eliminated' },
 ];
 
 export function createEvidenceStatuses() {

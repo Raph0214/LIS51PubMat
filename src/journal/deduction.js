@@ -24,7 +24,7 @@ export function deduceTracks(matrix, evidence) {
     const possible = EVIDENCE_NAMES.every((clue) => {
       const status = evidence.get(clue);
       const associated = matrix.get(clue).has(name);
-      return status === 'confirmed' ? associated : status === 'crossed-off' ? !associated : true;
+      return status === 'confirmed' ? associated : status === 'eliminated' ? !associated : true;
     });
     return { name, status: possible ? 'possible' : 'eliminated' };
   });

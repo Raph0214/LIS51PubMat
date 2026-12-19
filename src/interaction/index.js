@@ -5,15 +5,14 @@ import { Vector2 } from 'three';
 
 export function createInteraction({
   root, props, camera, canvas, scene, effects, inspectionFactory = createInspection, isJournalOpen = () => false,
-  isInteractionBlocked = () => false,
+  isInteractionBlocked = () => false, onInspect = () => {},
 }) {
   const look = createCameraLook(camera);
   const targeting = createTargeting(root, props);
   const overlay = document.querySelector('#inspection-ui');
   const inspectionCanvas = document.querySelector('#inspection-canvas');
   const title = document.querySelector('#inspection-title');
-  const hint = document.querySelector('#control-hint');
-  const resetButton = document.querySelector('#new-investigation');
+  const cursor = document.querySelector('#scene-cursor');
   const journalButton = document.querySelector('#journal-open');
   const message = document.querySelector('#inspection-message');
   let target = null;
@@ -21,8 +20,20 @@ export function createInteraction({
   let gesture = null;
   let targetElapsed = 0;
   let pointer = null;
+  let stillTime = 0;
+  let mousePointer = false;
 
   function updatePointer(event) {
+    mousePointer = event.pointerType === 'mouse' && (globalThis.matchMedia?.('(pointer: fine)').matches ?? true);
+    stillTime = 0;
+    if (cursor) {
+      cursor.style.left = event.clientX + 'px';
+      cursor.style.top = event.clientY + 'px';
+      cursor.hidden = !mousePointer;
+      cursor.classList.remove('show-prompt');
+      cursor.classList.toggle('prompt-left', event.clientX > window.innerWidth - 270);
+      cursor.classList.toggle('prompt-above', event.clientY > window.innerHeight - 40);
+    }
     const bounds = canvas.getBoundingClientRect();
     pointer = new Vector2(
       (event.clientX - bounds.left) / bounds.width * 2 - 1,
@@ -39,6 +50,7 @@ export function createInteraction({
   function open() {
     if (!target || inspection) return;
     const selected = target;
+    onInspect();
     select(null);
     look.setEnabled(false);
     inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
@@ -46,7 +58,7 @@ export function createInteraction({
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
     overlay.hidden = false;
-    hint.hidden = resetButton.hidden = true;
+    cursor.hidden = true;
     if (journalButton) journalButton.hidden = true;
     document.querySelector('#close-inspection').focus();
   }
@@ -56,7 +68,6 @@ export function createInteraction({
     inspection.dispose();
     inspection = null;
     overlay.hidden = true;
-    hint.hidden = resetButton.hidden = false;
     if (journalButton) journalButton.hidden = false;
     look.setEnabled(true);
     canvas.focus();
@@ -111,6 +122,8 @@ export function createInteraction({
   canvas.addEventListener('pointercancel', (event) => endGesture(event, true));
   canvas.addEventListener('lostpointercapture', (event) => endGesture(event, true));
   canvas.addEventListener('pointerleave', () => {
+    cursor.hidden = true;
+    mousePointer = false;
     if (gesture) return;
     pointer = null;
     select(null);
@@ -130,6 +143,7 @@ export function createInteraction({
     canOpenJournal() { return !inspection && !gesture; },
     update(delta) {
       if (isInteractionBlocked()) {
+        cursor.hidden = true;
         select(null);
         return;
       }
@@ -137,12 +151,16 @@ export function createInteraction({
         inspection.render();
         return;
       }
+      stillTime += delta;
+      cursor.classList.toggle('show-prompt', Boolean(mousePointer && target && stillTime > 0.45));
+      cursor.classList.toggle('over-prop', Boolean(target));
       targetElapsed += delta;
       if (targetElapsed >= 1 / 30) {
         select(targeting.find(camera, pointer));
         targetElapsed = 0;
       }
     },
+    get isInspecting() { return Boolean(inspection); },
     refreshTargets() { targeting.refresh(); },
     clearTarget() { select(null); },
     resize(aspect) {

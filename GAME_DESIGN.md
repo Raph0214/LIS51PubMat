@@ -26,11 +26,13 @@ The game features six LIS tracks, each representing a different area of informat
 1. Players search the environment and inspect objects to discover clues.
 2. Each investigation contains three track clues, one distractor clue, and one context clue.
 3. The journal displays the five possible clue objects and six LIS tracks from the beginning.
-4. Players manually confirm or cross off evidence in the journal to narrow down possible tracks.
+4. Players manually confirm or eliminate evidence in the journal to narrow down possible tracks.
 5. Players can submit their answer at any point. Either a correct or incorrect answer ends the investigation.
 6. Each new investigation randomly selects a target track and changes the locations of the clue objects.
 
-### Narrative sequence
+### Main menu and narrative
+
+The game opens on a static, wider office view with Play in the upper left. Play opens the introduction. Journal access and object interaction begin only after Begin Investigation.
 
 The game opens with dialogue over the office. Next advances one message at a time. The journal and object interaction become available after Begin Investigation.
 
@@ -39,13 +41,13 @@ The introduction displays these messages in order.
 1. When people hear Library and Information Science, they usually think of libraries and librarians.
 2. But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.
 3. From libraries and archives to hospitals, law offices, financial institutions, and the technology sector, LIS has many different fields.
-4. These are represented by six tracks. Each one deals with information in its own context.
+4. LIS has many different fields and areas of application. This activity focuses on six tracks, each dealing with information in a different context.
 
 A separate screen lists Librarianship, Archiving, Information Technology, Health Information, Legal Information, and Finance. Continue opens the instructions.
 
 1. Around this office, you'll find several objects. Each one can give you a clue about a particular LIS track.
 2. Look around by dragging your mouse or finger. Click or tap an object to inspect it.
-3. Use your journal to review the clues. You can confirm evidence or cross it off to narrow down the possible tracks.
+3. Use your journal to review the clues. You can confirm or eliminate evidence to narrow down the possible tracks.
 4. Once you've made your decision, select a track and submit your answer.
 5. Take your time. You can submit your answer whenever you're ready.
 
@@ -55,7 +57,9 @@ Begin Investigation opens the office for play. A correct answer displays the con
 2. As you've seen, information work takes place in many different settings. It isn't limited to libraries or traditional librarianship.
 3. These six tracks are just some of the different paths within Library and Information Science. There's more to LIS than you might have initially thought.
 
-Finish returns to the completed investigation. A new investigation starts only when the player chooses it. An incorrect answer shows the existing incorrect result without the conclusion or the target track.
+Dialogue appears centered over a blurred office view. Finish opens static credits, which return to the main menu on request. An incorrect answer shows the existing incorrect result without the conclusion or the target track.
+
+Credits list Phasmophobia as gameplay inspiration, [Game Creator] for 3D modeling and programming and development, and assistance from OpenAI Codex.
 
 ### Looking and inspecting
 
@@ -65,17 +69,23 @@ The cursor targets props for highlighting. Clicking, tapping, or pressing E insp
 
 ### Journal interface
 
-Press J or use the Journal button to open and close the journal. Escape and the Close button also close it. Journal shortcuts are inactive while typing in a text field or inspecting an object.
+Press J or tap the notebook at the bottom of the screen to toggle the journal. Escape and Close also close it. The office remains visible and the investigation continues while the journal is open.
 
-The Evidence tab lists the five possible clue objects with illustrations. Players manually choose Unmarked, Confirmed, or Crossed Off for each clue. Confirmed means the player believes the clue is relevant to the target track. Crossed Off means the player believes it is the distractor.
+The matte black notebook opens to an Evidence page on the left and a Tracks page on the right. Both pages remain visible on smaller screens and can scroll independently.
 
-Inspecting a clue leaves its status unchanged. Evidence decisions persist while switching tabs or closing the journal. Starting a new investigation resets all five clues to Unmarked. The notebook layout adapts to smaller screens.
+Players manually choose Unmarked, Confirmed (checkmark), or Eliminated (X) for each clue. Clear returns a clue to Unmarked. Confirmed means the clue is relevant to the target track. Eliminated means the player believes it is the distractor. Inspection leaves statuses unchanged. Closing the journal preserves decisions. A new investigation resets all five clues to Unmarked.
 
-The Tracks tab shows each track as Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Crossed Off clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation. Conflicting decisions can eliminate every track. The journal displays that outcome and leaves the evidence unchanged.
+Tracks show Possible or Eliminated using the clue matrix. Confirmed clues eliminate tracks without the clue. Eliminated clues eliminate tracks with the clue. Unmarked clues have no effect. Results update whenever evidence changes and reset to Possible for a new investigation.
 
-Players can select any track, including an eliminated track, and change their selection before submitting. Selection leaves evidence and deductions unchanged. Submit Answer requires a selection and can be used at any point.
+Only possible tracks can be selected. A selection is cleared if a later evidence decision eliminates it. Players can revise evidence before submission. Submit Answer requires a selection and is unavailable when all tracks are eliminated.
 
-Submission compares the selected track with the investigation target. A correct answer shows a success result. An incorrect answer ends the investigation without revealing the target. Completed investigations lock interaction and offer a new investigation, which resets the journal and generates fresh clues.
+Submission compares the selected track with the investigation target. A correct answer opens the conclusion and credits. An incorrect answer ends the investigation without revealing the target. The incorrect result offers a new investigation, which resets the journal and generates fresh clues.
+
+### Pause and controls
+
+Escape or Pause opens the pause menu during an investigation. Resume or Escape returns to play. Controls lists the existing input controls. Restart Investigation and Return to Main Menu ask for confirmation. Restart generates fresh clues and resets the journal. Returning to the menu opens the title view.
+
+On desktop a small cursor shows the inspection instruction when stationary over a prop. Hovering does not display its label. Inspection displays the label above the object. Touch uses the existing drag and tap controls.
 
 ## CLUE SYSTEM
 
