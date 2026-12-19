@@ -11,9 +11,11 @@ export function createCameraLook(camera, canvas) {
     const bounds = canvas.getBoundingClientRect();
     const x = THREE.MathUtils.clamp((event.clientX - bounds.left) / bounds.width * 2 - 1, -1, 1);
     const y = THREE.MathUtils.clamp((event.clientY - bounds.top) / bounds.height * 2 - 1, -1, 1);
-    target.y = initial.y - x * THREE.MathUtils.degToRad(65);
-    target.x = THREE.MathUtils.clamp(initial.x - y * THREE.MathUtils.degToRad(35),
-      THREE.MathUtils.degToRad(-35), THREE.MathUtils.degToRad(35));
+    target.y = initial.y - x * THREE.MathUtils.degToRad(110);
+    target.x = THREE.MathUtils.clamp(
+      initial.x - y * THREE.MathUtils.degToRad(y > 0 ? 75 : 45),
+      THREE.MathUtils.degToRad(-75), THREE.MathUtils.degToRad(45),
+    );
   }
 
   canvas.addEventListener('pointermove', onMove);

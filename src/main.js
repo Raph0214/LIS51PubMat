@@ -8,9 +8,14 @@ import { restoreMaterialMaps } from './scene/materials.js';
 import { createPostProcessing } from './scene/postprocessing.js';
 import { captureRoomProbe } from './scene/reflections.js';
 import { createInteraction } from './interaction/index.js';
+import { createPropCatalog } from './props/catalog.js';
+import { readContextMessages } from './props/messages.js';
+import { createPropManager } from './props/manager.js';
+import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
+const OPTIONAL_CONTEXT_CHANCE = 0.5;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
@@ -44,8 +49,9 @@ renderer.setAnimationLoop((time) => {
 });
 
 const assetUrl = `${import.meta.env.BASE_URL}assets/game.glb`;
-new GLTFLoader().register(externalTextures(assetUrl)).load(assetUrl, async (gltf) => {
+new GLTFLoader().register(externalTextures(assetUrl)).loadAsync(assetUrl).then(async (gltf) => {
   const inspection = inspectScene(gltf.scene);
+  const catalog = createPropCatalog(inspection, readContextMessages(design));
   // The exported prop meshes are templates stored above the office.
   for (const prop of inspection.props.values()) prop.visible = false;
   for (const variant of inspection.variants) variant.object.visible = false;
@@ -68,6 +74,27 @@ new GLTFLoader().register(externalTextures(assetUrl)).load(assetUrl, async (gltf
     }
   }
   interaction = createInteraction({ root: gltf.scene, props: inspection.props, camera, canvas, scene, effects });
+  function startInvestigations(optionalChance) {
+    const manager = createPropManager(gltf.scene, catalog, { optionalChance });
+    const button = document.querySelector('#new-investigation');
+    function reset() {
+      try {
+        manager.reset();
+        interaction.clearTarget();
+        interaction.refreshTargets();
+        renderer.shadowMap.needsUpdate = true;
+        status.hidden = true;
+      } catch (error) {
+        console.error('Investigation could not be generated', error);
+        status.textContent = 'The investigation could not be generated. Check the console for details.';
+        status.hidden = false;
+      }
+    }
+    reset();
+    button.addEventListener('click', reset);
+    button.hidden = false;
+  }
+  startInvestigations(OPTIONAL_CONTEXT_CHANCE);
   document.querySelector('#reticle').hidden = false;
   document.querySelector('#control-hint').hidden = false;
   if (import.meta.env.DEV) {
@@ -84,8 +111,8 @@ new GLTFLoader().register(externalTextures(assetUrl)).load(assetUrl, async (gltf
     };
     console.info('GLB inspection ' + JSON.stringify(report));
   }
-  status.hidden = true;
-}, undefined, (error) => {
+}).catch((error) => {
   console.error(error);
-  status.textContent = 'The office could not be loaded. Check the console for details.';
+  status.textContent = 'The office could not be initialized. Check the console for details.';
+  status.hidden = false;
 });

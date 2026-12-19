@@ -179,7 +179,7 @@ Spawning uses locator objects to determine where props can appear. Once a locato
 5. Select a context prop variant corresponding to the distractor.
 6. Spawn that context prop with its message at an available locator.
    - Remove the selected locator from its pool.
-7. For each of the other two context props, randomly decide whether its base variant will spawn.
+7. For each of the other two context props, independently give its base variant a 50% chance to spawn.
    - If selected, spawn the base variant at an available locator.
    - Remove the selected locator from its pool.
 

@@ -10,6 +10,8 @@ export function createInteraction({ root, props, camera, canvas, scene, effects 
   const title = document.querySelector('#inspection-title');
   const reticle = document.querySelector('#reticle');
   const hint = document.querySelector('#control-hint');
+  const resetButton = document.querySelector('#new-investigation');
+  const message = document.querySelector('#inspection-message');
   let target = null;
   let inspection = null;
   let pointerStart = null;
@@ -32,8 +34,10 @@ export function createInteraction({ root, props, camera, canvas, scene, effects 
     inspection = createInspection(selected.object, canvas, scene.environment, camera.aspect);
     effects.setView(inspection.scene, inspection.camera);
     title.textContent = selected.label;
+    message.textContent = selected.object.userData.inspectionMessage ?? '';
+    message.hidden = !message.textContent;
     overlay.hidden = false;
-    reticle.hidden = hint.hidden = true;
+    reticle.hidden = hint.hidden = resetButton.hidden = true;
     document.querySelector('#close-inspection').focus();
   }
 
@@ -43,7 +47,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects 
     inspection.dispose();
     inspection = null;
     overlay.hidden = true;
-    reticle.hidden = hint.hidden = false;
+    reticle.hidden = hint.hidden = resetButton.hidden = false;
     look.setEnabled(true);
     canvas.focus();
   }
@@ -76,6 +80,7 @@ export function createInteraction({ root, props, camera, canvas, scene, effects 
       }
     },
     refreshTargets() { targeting.refresh(); },
+    clearTarget() { select(null); },
     resize(aspect) { inspection?.resize(aspect); },
   };
 }
