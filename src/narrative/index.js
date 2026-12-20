@@ -19,6 +19,8 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   let lastPhase = null;
   let viewChange = 0;
   let viewChangeListener = null;
+  let viewChangeFrame = null;
+  let pendingViewPhase = null;
   let textKey = null;
   let renderedTextKey = null;
   let currentSpans = [];
@@ -34,13 +36,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     renderedTextKey = null;
     currentSpans = [];
     previousMessage = null;
-    viewChange++;
-    if (viewChangeListener) {
-      content.removeEventListener('transitionend', viewChangeListener);
-      content.removeEventListener('transitioncancel', viewChangeListener);
-      viewChangeListener = null;
-    }
-    dialog.classList?.remove('is-changing');
+    cancelViewChange();
   }
 
   function letterSpans(text) {
@@ -100,39 +96,14 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     message.replaceChildren(...letterSpans(fullMessage));
   }
 
-  function render() {
-    const view = sequence.view;
-    if (!view) return;
-    dialog.dataset.view = sequence.phase;
-    const phaseChanged = lastPhase !== null && lastPhase !== sequence.phase;
-    if (phaseChanged && view.about && dialog.open && dialog.classList) {
-      const change = ++viewChange;
-      if (viewChangeListener) {
-        content.removeEventListener('transitionend', viewChangeListener);
-        content.removeEventListener('transitioncancel', viewChangeListener);
-        viewChangeListener = null;
-      }
-      dialog.classList.add('is-changing');
-      if (reducedMotion || !content?.addEventListener) dialog.classList.remove('is-changing');
-      else {
-        viewChangeListener = (event) => {
-          if (event.target !== content || event.propertyName !== 'opacity' || change !== viewChange) return;
-          content.removeEventListener('transitionend', viewChangeListener);
-          content.removeEventListener('transitioncancel', viewChangeListener);
-          viewChangeListener = null;
-          dialog.classList.remove('is-changing');
-        };
-        content.addEventListener('transitionend', viewChangeListener);
-        content.addEventListener('transitioncancel', viewChangeListener);
-      }
-    }
-    lastPhase = sequence.phase;
+  function applyView(view, phase) {
+    dialog.dataset.view = phase;
     message.hidden = !view.message;
     tracks.hidden = !view.tracks;
     about.hidden = !view.about;
-    skip.hidden = !['introduction', 'tracks', 'instructions', 'conclusion'].includes(sequence.phase);
+    skip.hidden = !['introduction', 'tracks', 'instructions', 'conclusion'].includes(phase);
     retry.hidden = !view.retry;
-    const key = `${sequence.phase}:${view.message ?? view.tracks?.join('|') ?? ''}`;
+    const key = `${phase}:${view.message ?? view.tracks?.join('|') ?? ''}`;
     if (key !== renderedTextKey) {
       setMessage(view.message ?? '');
       if (view.tracks) {
@@ -152,6 +123,57 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     next.disabled = waiting;
     loading.hidden = !waiting;
     loading.textContent = loadFailed ? 'The office could not be loaded. Reload to try again.' : 'Preparing the office…';
+  }
+
+  function cancelViewChange() {
+    viewChange++;
+    if (viewChangeListener) {
+      content.removeEventListener('transitionend', viewChangeListener);
+      viewChangeListener = null;
+    }
+    if (viewChangeFrame !== null) (doc.defaultView ?? globalThis).cancelAnimationFrame?.(viewChangeFrame);
+    viewChangeFrame = null;
+    pendingViewPhase = null;
+    dialog.classList?.remove('is-changing');
+  }
+
+  function render() {
+    const view = sequence.view;
+    if (!view) return;
+    const phase = sequence.phase;
+    if (pendingViewPhase === phase) return;
+    if (pendingViewPhase !== null) cancelViewChange();
+    const phaseChanged = lastPhase !== null && lastPhase !== phase;
+    if (phaseChanged && view.about && dialog.open && dialog.classList && !reducedMotion && content?.addEventListener) {
+      const change = ++viewChange;
+      pendingViewPhase = phase;
+      dialog.classList.add('is-changing');
+      viewChangeListener = (event) => {
+        if (event.target !== content || event.propertyName !== 'opacity' || change !== viewChange) return;
+        content.removeEventListener('transitionend', viewChangeListener);
+        viewChangeListener = null;
+        if (sequence.phase !== phase || pendingViewPhase !== phase) return;
+        applyView(view, phase);
+        lastPhase = phase;
+        const win = doc.defaultView ?? globalThis.window;
+        if (win?.requestAnimationFrame) {
+          viewChangeFrame = win.requestAnimationFrame(() => {
+            viewChangeFrame = null;
+            if (change === viewChange && pendingViewPhase === phase) {
+              pendingViewPhase = null;
+              dialog.classList.remove('is-changing');
+            }
+          });
+        } else {
+          pendingViewPhase = null;
+          dialog.classList.remove('is-changing');
+        }
+      };
+      content.addEventListener('transitionend', viewChangeListener);
+      return;
+    }
+    lastPhase = phase;
+    applyView(view, phase);
   }
 
   function show() {
@@ -186,6 +208,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   next.addEventListener('click', () => {
     if (revealLetters()) return;
     if (sequence.phase === 'about' || sequence.phase === 'failure') {
+      resetTextAnimation();
       dialog.close();
       sequence.mainMenu();
       onMenu?.();

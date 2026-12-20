@@ -127,6 +127,7 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   assert.doesNotMatch(narrative, /#narrative-ui\.is-changing \.narrative-content\s*\{[^}]*transform/);
   assert.doesNotMatch(narrative, /#narrative-ui\[open\]\[data-view="about"\]\s*\{[^}]*display: flex/);
   assert.match(narrativeLogic, /content\.addEventListener\('transitionend', viewChangeListener\)/);
+  assert.doesNotMatch(narrativeLogic, /content\.addEventListener\('transitioncancel'/);
   assert.doesNotMatch(narrativeLogic, /viewChangeTimer/);
   assert.match(css, /transition: background-color 155ms ease-out, backdrop-filter 155ms ease-out/);
   assert.match(css, /transition-duration: 240ms/);

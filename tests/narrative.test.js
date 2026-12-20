@@ -36,7 +36,14 @@ function fakeDocument({ reducedMotion = true } = {}) {
   const elements = new Map();
   return {
     defaultView: { matchMedia: () => ({ matches: reducedMotion }), requestAnimationFrame(callback) { callback(); }, setTimeout, clearTimeout },
-    querySelector(selector) { if (!elements.has(selector)) elements.set(selector, fakeElement()); return elements.get(selector); },
+    querySelector(selector) {
+      if (!elements.has(selector)) {
+        const element = fakeElement();
+        if (selector === '#narrative-about' || selector === '#narrative-tracks') element.hidden = true;
+        elements.set(selector, element);
+      }
+      return elements.get(selector);
+    },
     createElement(tag) {
       const element = fakeElement();
       element.tagName = tag;
@@ -171,11 +178,16 @@ test('success dialogue starts one letter fade and keeps its About transition cen
   assert.deepEqual(message.querySelectorAll('.dialogue-letter'), successLetters);
   for (let i = 0; i < 3; i++) { doc.querySelector('#narrative-next').emit('click'); doc.querySelector('#narrative-next').emit('click'); }
   assert.equal(narrative.phase, 'about');
-  assert.equal(doc.querySelector('#narrative-ui').dataset.view, 'about');
   const dialog = doc.querySelector('#narrative-ui');
   const content = doc.querySelector('.narrative-content');
   assert.equal(dialog.classList.contains('is-changing'), true);
+  assert.equal(dialog.dataset.view, 'conclusion', 'the previous dialogue remains active during its fade out');
+  assert.equal(doc.querySelector('#narrative-about').hidden, true);
+  content.emit('transitioncancel', { target: content, propertyName: 'opacity' });
+  assert.equal(dialog.dataset.view, 'conclusion', 'a cancelled exit cannot start the About entrance');
   content.emit('transitionend', { target: content, propertyName: 'opacity' });
+  assert.equal(dialog.dataset.view, 'about');
+  assert.equal(doc.querySelector('#narrative-about').hidden, false);
   assert.equal(dialog.classList.contains('is-changing'), false);
 });
 
