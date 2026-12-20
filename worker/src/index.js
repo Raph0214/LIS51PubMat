@@ -129,6 +129,17 @@ export async function handleRequest(request, env) {
   if (!origin || !allowedOrigins(env).has(origin)) return response({ error: 'Request not allowed.' }, 403);
   if (request.method === 'OPTIONS') return response({}, 204, origin);
   if (request.method !== 'POST') return response({ error: 'Method not allowed.' }, 405, origin);
+  const clientIp = request.headers.get('CF-Connecting-IP');
+  if (!clientIp || !env.LOG_RATE_LIMITER) return response({ error: 'Request unavailable.' }, 503, origin);
+  try {
+    const rateLimit = await env.LOG_RATE_LIMITER.limit({ key: clientIp });
+    if (!rateLimit || typeof rateLimit.success !== 'boolean') {
+      return response({ error: 'Request unavailable.' }, 503, origin);
+    }
+    if (!rateLimit.success) return response({ error: 'Request limit exceeded.' }, 429, origin);
+  } catch {
+    return response({ error: 'Request unavailable.' }, 503, origin);
+  }
   if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
     return response({ error: 'Invalid request.' }, 415, origin);
   }
