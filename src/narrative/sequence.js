@@ -6,7 +6,6 @@ const messages = {
     "But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.",
     "From libraries and archives to hospitals, law offices, financial institutions, and the technology sector, LIS has many different fields.",
     "LIS has many different fields and areas of application. This activity focuses on six tracks, each dealing with information in a different context.",
-    "Privacy notice: We collect anonymous gameplay events and technical errors for testing and send them to a private Discord server. We do not collect personal information.",
   ],
   instructions: [
     "Around this office, you'll find several objects. Each one can give you a clue about a particular LIS track.",

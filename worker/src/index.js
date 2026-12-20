@@ -25,7 +25,7 @@ function response(body, status, origin) {
     headers.set('Access-Control-Allow-Headers', 'Content-Type');
     headers.set('Access-Control-Max-Age', '600');
   }
-  return new Response(JSON.stringify(body), { status, headers });
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
 }
 
 function allowedOrigins(env) {
@@ -75,7 +75,9 @@ function validatePayload(payload) {
   const { event, data } = payload;
   if (typeof event !== 'string' || !data || typeof data !== 'object' || Array.isArray(data)) return null;
 
-  if (event === 'investigation_started') return hasExactKeys(data, []) ? 'gameplay' : null;
+  if (event === 'game_opened' || event === 'game_closed' || event === 'investigation_started') {
+    return hasExactKeys(data, []) ? 'gameplay' : null;
+  }
   if (event === 'target_track_generated' || event === 'track_selected') {
     return hasExactKeys(data, ['track']) && track(data.track) ? 'gameplay' : null;
   }
@@ -104,24 +106,59 @@ function validatePayload(payload) {
   return null;
 }
 
-function discordMessage(payload) {
+function discordEmbed(payload) {
   const { event, data, sessionId } = payload;
   const session = sessionId.slice(0, 8);
-  if (event === 'investigation_started') return `Investigation started · Session \`${session}\``;
-  if (event === 'target_track_generated') return `Target track generated · **${data.track}** · Session \`${session}\``;
-  if (event === 'evidence_confirmed') return `Evidence confirmed · **${data.clue}** · Session \`${session}\``;
-  if (event === 'evidence_eliminated') return `Evidence eliminated · **${data.clue}** · Session \`${session}\``;
-  if (event === 'track_selected') return `Track selected · **${data.track}** · Session \`${session}\``;
-  if (event === 'investigation_completed') {
-    return `Investigation completed · **${data.result}** · Selected: ${data.selectedTrack} · Target: ${data.targetTrack} · Session \`${session}\``;
+  const fields = [];
+  let title;
+  let color = 0x827249;
+  if (event === 'game_opened') title = 'Game opened';
+  else if (event === 'game_closed') title = 'Game closed';
+  else if (event === 'investigation_started') title = 'Investigation started';
+  else if (event === 'target_track_generated') {
+    title = 'Target track generated';
+    fields.push({ name: 'Target track', value: data.track, inline: true });
+  } else if (event === 'evidence_confirmed' || event === 'evidence_eliminated') {
+    title = event === 'evidence_confirmed' ? 'Evidence confirmed' : 'Evidence eliminated';
+    fields.push({ name: 'Clue', value: data.clue, inline: true });
+  } else if (event === 'track_selected') {
+    title = 'Track selected';
+    fields.push({ name: 'Track', value: data.track, inline: true });
+  } else if (event === 'investigation_completed') {
+    title = 'Investigation completed';
+    fields.push(
+      { name: 'Result', value: data.result, inline: true },
+      { name: 'Selected track', value: data.selectedTrack, inline: true },
+      { name: 'Target track', value: data.targetTrack, inline: true },
+    );
+  } else if (event === 'answer_correct' || event === 'answer_incorrect') {
+    title = event === 'answer_correct' ? 'Answer correct' : 'Answer incorrect';
+    fields.push(
+      { name: 'Selected track', value: data.selectedTrack, inline: true },
+      { name: 'Target track', value: data.targetTrack, inline: true },
+    );
   }
-  if (event === 'answer_correct' || event === 'answer_incorrect') {
-    return `Answer ${event === 'answer_correct' ? 'correct' : 'incorrect'} · Selected: ${data.selectedTrack} · Target: ${data.targetTrack} · Session \`${session}\``;
+
+  const technical = ['javascript_error', 'unhandled_rejection', 'asset_load_failure', 'runtime_failure'].includes(event);
+  if (technical) {
+    color = 0x9b4f4f;
+    title = event === 'javascript_error' ? 'Uncaught JavaScript error'
+      : event === 'unhandled_rejection' ? 'Unhandled promise rejection'
+        : event === 'asset_load_failure' ? 'Game asset failed to load' : 'Runtime failure';
+    if (event === 'asset_load_failure') fields.push({ name: 'Asset', value: data.asset, inline: true });
+    else fields.push(
+      { name: 'Error type', value: data.errorName, inline: true },
+      { name: 'Source', value: data.source, inline: true },
+    );
   }
-  if (event === 'asset_load_failure') return `Asset load failure · \`${data.asset}\` · Session \`${session}\``;
-  const kind = event === 'unhandled_rejection' ? 'Unhandled promise rejection'
-    : event === 'javascript_error' ? 'Uncaught JavaScript error' : 'Runtime failure';
-  return `${kind} · ${data.errorName} · ${data.source} · Session \`${session}\``;
+
+  return {
+    title,
+    color,
+    timestamp: new Date().toISOString(),
+    ...(fields.length ? { fields } : {}),
+    footer: { text: `Session ${session}` },
+  };
 }
 
 export async function handleRequest(request, env) {
@@ -140,7 +177,8 @@ export async function handleRequest(request, env) {
   } catch {
     return response({ error: 'Request unavailable.' }, 503, origin);
   }
-  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
+  const contentType = request.headers.get('Content-Type')?.toLowerCase() ?? '';
+  if (!contentType.startsWith('application/json') && !contentType.startsWith('text/plain')) {
     return response({ error: 'Invalid request.' }, 415, origin);
   }
   const length = Number(request.headers.get('Content-Length') ?? 0);
@@ -155,7 +193,7 @@ export async function handleRequest(request, env) {
     const delivered = await fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: discordMessage(payload), allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ embeds: [discordEmbed(payload)], allowed_mentions: { parse: [] } }),
     });
     if (!delivered.ok) return response({ error: 'Logging unavailable.' }, 502, origin);
   } catch {

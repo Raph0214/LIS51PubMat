@@ -24,12 +24,13 @@ import { createJournal } from './journal/index.js';
 import { createInvestigationSession } from './investigation/session.js';
 import { createNarrative } from './narrative/index.js';
 import { createMenus } from './menus/index.js';
-import { createTelemetry } from './telemetry/client.js';
+import { attachPageLifecycle, createTelemetry } from './telemetry/client.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
 const telemetry = createTelemetry({ endpoint: import.meta.env.VITE_LOGGING_ENDPOINT });
+attachPageLifecycle(telemetry, window);
 const ERROR_NAMES = new Set([
   'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError', 'URIError', 'EvalError',
   'UnhandledRejection', 'WebGLInitializationError', 'AssetLoadingError', 'RuntimeError',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createTelemetry } from '../src/telemetry/client.js';
+import { attachPageLifecycle, createTelemetry } from '../src/telemetry/client.js';
 import { handleRequest } from '../worker/src/index.js';
 
 const sessionId = '8ef82163-0b6e-4c21-9c20-6b005be12831';
@@ -53,6 +53,58 @@ test('telemetry silently ignores an unset endpoint and failed requests', async (
   assert.equal(calls, 1);
 });
 
+test('page lifecycle logs opening and deduplicates close events while reusing its session', async () => {
+  const handlers = new Map();
+  const page = {
+    addEventListener(name, callback) { handlers.set(name, callback); },
+    removeEventListener(name, callback) { if (handlers.get(name) === callback) handlers.delete(name); },
+    dispatch(name) { handlers.get(name)?.(); },
+  };
+  const requests = [];
+  const beacons = [];
+  const telemetry = createTelemetry({
+    endpoint: 'https://worker.example.workers.dev/',
+    sessionId,
+    fetcher: (...args) => { requests.push(args); return Promise.resolve({ ok: true }); },
+    sendBeacon: (url, body) => { beacons.push({ url, body }); return true; },
+  });
+  const detach = attachPageLifecycle(telemetry, page);
+
+  page.dispatch('pageshow');
+  await Promise.resolve();
+  assert.equal(JSON.parse(requests[0][1].body).event, 'game_opened');
+  assert.equal(JSON.parse(requests[0][1].body).sessionId, sessionId);
+  page.dispatch('pagehide');
+  page.dispatch('beforeunload');
+  page.dispatch('pagehide');
+  assert.equal(beacons.length, 1);
+  assert.equal(beacons[0].url, 'https://worker.example.workers.dev/');
+  assert.equal(beacons[0].body.type, 'text/plain');
+  assert.deepEqual(JSON.parse(await beacons[0].body.text()), { sessionId, event: 'game_closed', data: {} });
+
+  page.dispatch('pageshow');
+  await Promise.resolve();
+  page.dispatch('beforeunload');
+  assert.equal(beacons.length, 2, 'a restored page can report its later close once');
+  detach();
+  assert.equal(handlers.size, 0);
+});
+
+test('close falls back to a keepalive fetch when the browser cannot queue a beacon', async () => {
+  const requests = [];
+  const telemetry = createTelemetry({
+    endpoint: 'https://worker.example.workers.dev/',
+    sessionId,
+    sendBeacon: () => false,
+    fetcher: (...args) => { requests.push(args); return Promise.resolve({ ok: true }); },
+  });
+  telemetry.close();
+  telemetry.close();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][1].keepalive, true);
+  assert.deepEqual(JSON.parse(requests[0][1].body), { sessionId, event: 'game_closed', data: {} });
+});
+
 test('Worker validates events and forwards only fixed allowlisted messages to the matching secret', async (context) => {
   const originalFetch = globalThis.fetch;
   const deliveries = [];
@@ -66,16 +118,67 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
     body: JSON.stringify({ sessionId, event, data }),
   }), env);
 
+  assert.equal((await send('game_opened', {})).status, 202);
   assert.equal((await send('investigation_started', {})).status, 202);
   assert.equal((await send('evidence_confirmed', { clue: 'Ledger' })).status, 202);
   assert.equal((await send('runtime_failure', { source: 'render_loop', errorName: 'RuntimeError' })).status, 202);
   assert.deepEqual(deliveries.map(({ url }) => url), [
-    env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
+    env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
+    env.GAMEPLAY_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
   ]);
   assert.deepEqual(deliveries[0].message.allowed_mentions, { parse: [] });
-  assert.match(deliveries[1].message.content, /Evidence confirmed.*Ledger/);
-  assert.match(deliveries[2].message.content, /Runtime failure.*RuntimeError/);
+  const [opened, , confirmed, runtime] = deliveries.map(({ message }) => message.embeds[0]);
+  assert.equal(opened.title, 'Game opened');
+  assert.equal(opened.color, 0x827249);
+  assert.ok(Number.isFinite(Date.parse(opened.timestamp)));
+  assert.equal(confirmed.title, 'Evidence confirmed');
+  assert.deepEqual(confirmed.fields, [{ name: 'Clue', value: 'Ledger', inline: true }]);
+  assert.equal(runtime.title, 'Runtime failure');
+  assert.equal(runtime.color, 0x9b4f4f);
+  assert.deepEqual(runtime.fields, [
+    { name: 'Error type', value: 'RuntimeError', inline: true },
+    { name: 'Source', value: 'render_loop', inline: true },
+  ]);
   assert.doesNotMatch(JSON.stringify(deliveries), /personal|email|arbitrary/i);
+});
+
+test('Worker accepts the beacon content type and formats game_closed as a gameplay embed', async (context) => {
+  const originalFetch = globalThis.fetch;
+  const deliveries = [];
+  globalThis.fetch = async (_url, init) => {
+    deliveries.push(JSON.parse(init.body));
+    return new Response(null, { status: 204 });
+  };
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const payload = JSON.stringify({ sessionId, event: 'game_closed', data: {} });
+  const response = await handleRequest(new Request('https://worker.example.workers.dev/', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://raph0214.github.io',
+      'Content-Type': 'text/plain;charset=UTF-8',
+      'CF-Connecting-IP': '203.0.113.10',
+    },
+    body: payload,
+  }), env);
+  assert.equal(response.status, 202);
+  assert.equal(deliveries[0].embeds[0].title, 'Game closed');
+  assert.equal(deliveries[0].embeds[0].footer.text, `Session ${sessionId.slice(0, 8)}`);
+});
+
+test('allowed CORS preflight returns 204 with CORS headers and no response body', async () => {
+  const response = await handleRequest(new Request('https://worker.example.workers.dev/', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://raph0214.github.io',
+      'Access-Control-Request-Method': 'POST',
+    },
+  }), env);
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://raph0214.github.io');
+  assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+  assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+  assert.equal(response.headers.get('Access-Control-Max-Age'), '600');
+  assert.equal(await response.text(), '');
 });
 
 test('Worker rejects unknown fields, invalid values, oversized bodies, and unapproved origins', async () => {
@@ -85,6 +188,7 @@ test('Worker rejects unknown fields, invalid values, oversized bodies, and unapp
   const valid = { sessionId, event: 'investigation_started', data: {} };
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, name: 'private' })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'arbitrary_discord_content' })), env)).status, 400);
+  assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'game_closed', data: { extra: true } })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify(valid), 'https://evil.example'), env)).status, 403);
   assert.equal((await handleRequest(request('x'.repeat(4097)), env)).status, 400);
 });

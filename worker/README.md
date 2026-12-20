@@ -2,6 +2,8 @@
 
 The game sends small, allowlisted events to a Cloudflare Worker. The Worker validates each event and forwards it to one private Discord webhook. The browser never receives either Discord webhook URL. No names, contact details, IP addresses, message text, or stack traces are included in event payloads. The Worker does not log, retain, or forward `CF-Connecting-IP`; it passes the value only to Cloudflare's rate-limiting binding, which uses it internally to track the counter.
 
+The gameplay channel also receives `game_opened` and best-effort `game_closed` events. Closing is sent with `navigator.sendBeacon()` when available and deduplicated against the page's other dismissal events. Browsers can still terminate a page before a closing request is queued or delivered, so closing events are not guaranteed.
+
 ## Deploy the Worker
 
 1. Install or run Wrangler while signed in to the Cloudflare account that will host the Worker.
@@ -48,6 +50,6 @@ curl.exe -i -X POST "https://YOUR-WORKER-ENDPOINT/" -H "Origin: https://raph0214
 curl.exe -i -X POST "https://YOUR-WORKER-ENDPOINT/" -H "Origin: https://raph0214.github.io" -H "Content-Type: application/json" --data-raw '{"sessionId":"8ef82163-0b6e-4c21-9c20-6b005be12831","event":"runtime_failure","data":{"source":"render_loop","errorName":"RuntimeError"}}'
 ```
 
-The first event should appear only in the gameplay channel; the second only in the technical channel. Valid requests return `202`. Invalid event shapes and disallowed origins are rejected with generic responses. A rate-limited request returns `429`; unavailable rate limiting or a missing client IP returns a generic `503`. A missing or failing webhook returns a generic unavailable response; the game ignores it.
+The first event should appear only in the gameplay channel; the second only in the technical channel. Valid requests return `202`. Invalid event shapes and disallowed origins are rejected with generic responses. A rate-limited request returns `429`; unavailable rate limiting or a missing client IP returns a generic `503`. A missing or failing webhook returns a generic unavailable response; the game ignores it. Discord messages use compact embeds with event titles, timestamps, color-coded gameplay and technical categories, and allowlisted fields.
 
-Gameplay event types are `investigation_started`, `target_track_generated`, `evidence_confirmed`, `evidence_eliminated`, `track_selected`, `investigation_completed`, `answer_correct`, and `answer_incorrect`. Technical events are `javascript_error`, `unhandled_rejection`, `asset_load_failure`, and `runtime_failure`.
+Gameplay event types are `game_opened`, `game_closed`, `investigation_started`, `target_track_generated`, `evidence_confirmed`, `evidence_eliminated`, `track_selected`, `investigation_completed`, `answer_correct`, and `answer_incorrect`. Technical events are `javascript_error`, `unhandled_rejection`, `asset_load_failure`, and `runtime_failure`.
