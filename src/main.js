@@ -106,14 +106,14 @@ const narrative = createNarrative({
   },
   onBegin() {
     if (!officeReady) return false;
-    investigationEvents.start(targetTrack);
+    investigationEvents.start(targetTrack, journal.snapshot());
     actions.hidden = false;
     return true;
   },
   onRetry() {
     investigationEvents.end();
     if (!resetInvestigation()) return false;
-    investigationEvents.start(targetTrack);
+    investigationEvents.start(targetTrack, journal.snapshot());
     actions.hidden = false;
     return true;
   },
@@ -138,9 +138,11 @@ const journal = createJournal({
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
   onEvidenceChange({ clue, status, evidenceStatuses, selectedTrack, trackStatuses }) {
+    investigationEvents.updateState({ evidenceStatuses, selectedTrack, trackStatuses });
     telemetry.emit('evidence_updated', { clue, targetTrack, status, evidenceStatuses, selectedTrack, trackStatuses });
   },
   onTrackSelected({ selectedTrack, evidenceStatuses, trackStatuses }) {
+    investigationEvents.updateState({ evidenceStatuses, selectedTrack, trackStatuses });
     telemetry.emit('track_selection_updated', { selectedTrack, targetTrack, evidenceStatuses, trackStatuses });
   },
 });
@@ -154,7 +156,7 @@ const menus = createMenus({
   onRestart() {
     investigationEvents.end();
     if (!resetInvestigation()) return false;
-    investigationEvents.start(targetTrack);
+    investigationEvents.start(targetTrack, journal.snapshot());
     narrative.resumeInvestigation();
     return true;
   },

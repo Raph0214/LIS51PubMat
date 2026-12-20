@@ -131,6 +131,9 @@ export function createJournal({
   return {
     get isOpen() { return dialog.open; },
     open, close,
+    snapshot() {
+      return { evidenceStatuses: evidenceSnapshot(), selectedTrack: session.selected, trackStatuses: updateTracks() };
+    },
     resetEvidence() {
       statuses.reset();
       feedback.textContent = '';

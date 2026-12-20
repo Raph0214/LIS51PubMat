@@ -90,6 +90,15 @@ function validTrackStatuses(value, selectedTrack) {
 }
 function duration(value) { return Number.isInteger(value) && value >= 0 && value <= 31_536_000; }
 
+function shortenedIp(value) {
+  if (!value.includes(':')) return `${value.split('.').slice(0, 2).join('.')}.xxx.xxx`;
+  if (value.startsWith('::')) {
+    const first = value.slice(2).split(':').find((group) => /^[0-9a-f]{1,4}$/i.test(group));
+    return first ? `::${first}…` : '::…';
+  }
+  return `${value.split(':').slice(0, 2).join(':')}:…`;
+}
+
 function validatePayload(payload) {
   if (!hasExactKeys(payload, ['sessionId', 'event', 'timestamp', 'data'])
     || typeof payload.sessionId !== 'string' || !SESSION_ID.test(payload.sessionId)
@@ -104,8 +113,11 @@ function validatePayload(payload) {
     return hasExactKeys(data, ['targetTrack']) && track(data.targetTrack) ? 'gameplay' : null;
   }
   if (event === 'investigation_ended') {
-    return hasExactKeys(data, ['targetTrack', 'durationSeconds'])
-      && track(data.targetTrack) && duration(data.durationSeconds) ? 'gameplay' : null;
+    return hasExactKeys(data, ['targetTrack', 'durationSeconds', 'evidenceStatuses', 'selectedTrack', 'trackStatuses'])
+      && track(data.targetTrack) && duration(data.durationSeconds)
+      && validEvidenceStatuses(data.evidenceStatuses)
+      && (data.selectedTrack === null || track(data.selectedTrack))
+      && validTrackStatuses(data.trackStatuses, data.selectedTrack) ? 'gameplay' : null;
   }
   if (event === 'evidence_updated') {
     return hasExactKeys(data, ['clue', 'targetTrack', 'status', 'evidenceStatuses', 'selectedTrack', 'trackStatuses'])
@@ -170,18 +182,17 @@ function evidenceField(data) {
   const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
   const lines = EVIDENCE.map((name) => {
     const status = data.evidenceStatuses[name];
-    const label = status === 'confirmed' ? 'Confirmed' : status === 'eliminated' ? 'Crossed Off' : 'Unmarked';
-    return `${markers[status]} **${name}** — ${label}`;
+    return `${markers[status]} ${name}`;
   }).join('\n');
-  return { name: 'Evidence', value: lines };
+  return { name: 'Evidence', value: lines, inline: true };
 }
 
 function trackField(data) {
   const markers = { selected: '✅', eliminated: '❌', possible: '▫️' };
-  const labels = { selected: 'Selected', eliminated: 'Eliminated', possible: 'Possible' };
   return {
     name: 'Track',
-    value: TRACK_ORDER.map((name) => `${markers[data.trackStatuses[name]]} **${name}** — ${labels[data.trackStatuses[name]]}`).join('\n'),
+    value: TRACK_ORDER.map((name) => `${markers[data.trackStatuses[name]]} ${name}`).join('\n'),
+    inline: true,
   };
 }
 
@@ -204,8 +215,12 @@ export function discordEmbed(payload, clientIp) {
   }
   else if (event === 'investigation_ended') {
     title = 'Investigation Ended';
-    fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push({ name: 'Duration', value: formatDuration(data.durationSeconds), inline: true });
+    fields.push(
+      { name: 'Duration', value: formatDuration(data.durationSeconds) },
+      { name: 'Target Track', value: data.targetTrack },
+      evidenceField(data),
+      trackField(data),
+    );
   } else if (event === 'evidence_updated') {
     title = 'Evidence Updated';
     fields.push({ name: 'Target Track', value: data.targetTrack });
@@ -241,7 +256,7 @@ export function discordEmbed(payload, clientIp) {
     title,
     color,
     timestamp,
-    footer: { text: `${clientIp} • ${sessionId}` },
+    footer: { text: `${shortenedIp(clientIp)} • ${sessionId.slice(0, 8)}` },
     ...(fields.length ? { fields } : {}),
   };
 }

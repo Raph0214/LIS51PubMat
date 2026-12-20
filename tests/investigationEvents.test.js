@@ -6,17 +6,31 @@ test('active restart emits ended followed by started and starts a fresh timer', 
   const events = [];
   let time = 10_000;
   const logger = createInvestigationEvents({ emit: (...event) => events.push(event), now: () => time });
-  logger.start('Finance');
+  const initialState = {
+    evidenceStatuses: { Ledger: 'unmarked' },
+    selectedTrack: null,
+    trackStatuses: { Finance: 'possible' },
+  };
+  const previousState = {
+    evidenceStatuses: { Ledger: 'confirmed' },
+    selectedTrack: 'Finance',
+    trackStatuses: { Finance: 'selected' },
+  };
+  logger.start('Finance', initialState);
   time += 272_000;
-  logger.start('Archiving');
+  logger.updateState(previousState);
+  logger.start('Archiving', { evidenceStatuses: { Ledger: 'unmarked' }, selectedTrack: null, trackStatuses: {} });
   time += 61_000;
   assert.deepEqual(events, [
     ['investigation_started', { targetTrack: 'Finance' }],
-    ['investigation_ended', { targetTrack: 'Finance', durationSeconds: 272 }],
+    ['investigation_ended', { targetTrack: 'Finance', ...previousState, durationSeconds: 272 }],
     ['investigation_started', { targetTrack: 'Archiving' }],
   ]);
   assert.equal(logger.active, true);
-  assert.deepEqual(logger.end(), { targetTrack: 'Archiving', durationSeconds: 61 });
+  assert.deepEqual(logger.end(), {
+    targetTrack: 'Archiving', evidenceStatuses: { Ledger: 'unmarked' }, selectedTrack: null,
+    trackStatuses: {}, durationSeconds: 61,
+  });
 });
 
 test('completion logs exactly once with actual outcome, evidence snapshot, and duration', () => {
@@ -56,9 +70,10 @@ test('abandonment ends only an active investigation and later start emits no res
   const events = [];
   let time = 500;
   const logger = createInvestigationEvents({ emit: (...event) => events.push(event), now: () => time });
-  logger.start('Health Information');
+  const state = { evidenceStatuses: { Ledger: 'eliminated' }, selectedTrack: null, trackStatuses: { Finance: 'eliminated' } };
+  logger.start('Health Information', state);
   time += 4_000;
-  assert.deepEqual(logger.end(), { targetTrack: 'Health Information', durationSeconds: 4 });
+  assert.deepEqual(logger.end(), { targetTrack: 'Health Information', ...state, durationSeconds: 4 });
   assert.equal(logger.end(), false);
   logger.start('Legal Information');
   assert.deepEqual(events.map(([event]) => event), [
