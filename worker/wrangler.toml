@@ -4,7 +4,7 @@ compatibility_date = "2025-06-01"
 workers_dev = true
 
 [vars]
-ALLOWED_ORIGINS = "https://raph0214.github.io,http://localhost:5173,http://127.0.0.1:5173"
+ALLOWED_ORIGINS = "https://raph0214.github.io,http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.5:5173"
 
 [[ratelimits]]
 name = "LOG_RATE_LIMITER"
