@@ -70,7 +70,7 @@ const narrative = createNarrative({
     return cameraTransition.start(menuCamera);
   },
   onBegin() {
-    if (!resetInvestigation()) return false;
+    if (!officeReady) return false;
     actions.hidden = false;
     return true;
   },
@@ -81,6 +81,7 @@ const narrative = createNarrative({
   },
   onMenu() {
     journal.close();
+    if (!resetInvestigation()) return;
     menus.mainMenu();
     actions.hidden = true;
     effects.highlight(null);

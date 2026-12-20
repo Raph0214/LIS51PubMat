@@ -115,12 +115,20 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   assert.match(css, /#scene-treatment\s*\{[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*blur\(0px\)[^}]*transition:[^}]*backdrop-filter/);
   assert.match(css, /body:has\(#narrative-ui\[open\]\) #scene-treatment/);
   assert.match(css, /body:has\(#journal-ui\[open\]\) #scene-treatment/);
-  assert.match(css, /body:has\(#pause-menu:not\(\[hidden\]\)\) #scene-treatment/);
+  assert.match(css, /body:has\(#pause-menu:not\(\[hidden\]\):not\(\[data-transition="leaving"\]\)\) #scene-treatment/);
   assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\)\) #scene-treatment/);
   assert.match(menus, /#pause-menu\s*\{\s*background: transparent/);
   assert.match(narrative, /#narrative-ui::backdrop\s*\{\s*background: transparent/);
-  assert.match(narrative, /#narrative-message\.message-entering\s*\{\s*opacity: 0/);
-  assert.match(narrative, /#narrative-message\s*\{\s*opacity: 1; transition: opacity var\(--text-transition-duration\) ease/);
+  assert.match(narrative, /\.dialogue-letter\s*\{\s*opacity: 0;\s*transition: opacity var\(--text-transition-duration\) ease;\s*transition-delay: var\(--letter-delay, 0ms\)/);
+  assert.match(narrative, /\.dialogue-letter\.is-visible\s*\{\s*opacity: 1/);
+  assert.match(css, /transition: background-color 155ms ease-out, backdrop-filter 155ms ease-out/);
+  assert.match(css, /transition-duration: 240ms/);
   assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #pause-open/);
   assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #journal-open/);
+});
+
+test('investigation is prepared on return to the menu, while Begin only opens play', () => {
+  const main = read('src/main.js');
+  assert.match(main, /onBegin\(\)\s*\{\s*if \(!officeReady\) return false/);
+  assert.match(main, /onMenu\(\)\s*\{\s*journal\.close\(\);\s*if \(!resetInvestigation\(\)\) return/);
 });

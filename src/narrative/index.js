@@ -17,23 +17,81 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   let previousMessage = null;
   let lastPhase = null;
   let viewChange = 0;
-  let messageChange = 0;
+  let viewChangeTimer = null;
+  let textKey = null;
+  let currentSpans = [];
+  let revealTimer = null;
+  let textAnimating = false;
   let loadFailed = false;
+
+  function resetTextAnimation() {
+    if (revealTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(revealTimer);
+    revealTimer = null;
+    textAnimating = false;
+    textKey = null;
+    currentSpans = [];
+    previousMessage = null;
+    viewChange++;
+    if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
+    viewChangeTimer = null;
+    dialog.classList?.remove('is-changing');
+  }
+
+  function letterSpans(text) {
+    return Array.from(text, (character) => {
+      const span = doc.createElement('span');
+      span.className = 'dialogue-letter';
+      span.textContent = character;
+      return span;
+    });
+  }
+
+  function revealLetters() {
+    if (!textAnimating) return false;
+    textAnimating = false;
+    if (revealTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(revealTimer);
+    revealTimer = null;
+    currentSpans.forEach((span) => {
+      span.classList.add('is-visible');
+      span.style.transitionDelay = '0ms';
+      span.style.transitionDuration = '0ms';
+    });
+    return true;
+  }
+
+  function animateText(key, elements) {
+    if (key === textKey) return;
+    if (revealTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(revealTimer);
+    revealTimer = null;
+    textKey = key;
+    const spans = elements.flatMap((element) => [...(element.querySelectorAll?.('.dialogue-letter') ?? [])]);
+    currentSpans = spans;
+    if (reducedMotion || spans.length === 0) {
+      spans.forEach((span) => span.classList.add('is-visible'));
+      textAnimating = false;
+      return;
+    }
+    const win = doc.defaultView ?? globalThis;
+    const letterStep = spans.length > 1 ? Math.min(3, 420 / (spans.length - 1)) : 0;
+    spans.forEach((span, index) => {
+      span.style.setProperty('--letter-delay', `${index * letterStep}ms`);
+      span.classList.remove('is-visible');
+    });
+    win.requestAnimationFrame?.(() => {
+      if (textKey === key) spans.forEach((span) => span.classList.add('is-visible'));
+    });
+    textAnimating = true;
+    revealTimer = win.setTimeout?.(() => {
+      textAnimating = false;
+      revealTimer = null;
+    }, Math.min(Math.max(spans.length - 1, 0) * letterStep, 420) + 150) ?? null;
+  }
 
   function setMessage(text) {
     if (text === previousMessage) return;
     previousMessage = text;
     fullMessage = text;
-    message.textContent = fullMessage;
-    if (message.classList) {
-      const transition = ++messageChange;
-      message.classList.add('message-entering');
-      const win = doc.defaultView ?? globalThis.window;
-      if (reducedMotion || !win?.requestAnimationFrame) message.classList.remove('message-entering');
-      else win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
-        if (transition === messageChange) message.classList.remove('message-entering');
-      }));
-    }
+    message.replaceChildren(...letterSpans(fullMessage));
   }
 
   function render() {
@@ -43,11 +101,14 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     setMessage(view.message ?? '');
     if (lastPhase !== null && lastPhase !== sequence.phase && dialog.open && dialog.classList) {
       const change = ++viewChange;
+      if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
       dialog.classList.add('is-changing');
       const win = doc.defaultView ?? globalThis.window;
-      win?.requestAnimationFrame?.(() => win.requestAnimationFrame(() => {
+      if (reducedMotion) dialog.classList.remove('is-changing');
+      else viewChangeTimer = win?.setTimeout?.(() => {
         if (change === viewChange) dialog.classList.remove('is-changing');
-      }));
+        viewChangeTimer = null;
+      }, 185) ?? null;
     }
     lastPhase = sequence.phase;
     message.hidden = !view.message;
@@ -58,9 +119,15 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     if (view.tracks) {
       trackList.replaceChildren(...view.tracks.map((track) => {
         const item = doc.createElement('li');
-        item.textContent = track;
+        item.replaceChildren(...letterSpans(track));
         return item;
       }));
+    }
+    const key = `${sequence.phase}:${view.message ?? view.tracks?.join('|') ?? ''}`;
+    if (key !== textKey) {
+      const elements = [message];
+      if (view.tracks) elements.push(trackList);
+      animateText(key, elements);
     }
     next.textContent = view.button;
     const waiting = view.button === 'Begin Investigation' && !canBegin();
@@ -99,6 +166,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   }
 
   next.addEventListener('click', () => {
+    if (revealLetters()) return;
     if (sequence.phase === 'about' || sequence.phase === 'failure') {
       dialog.close();
       sequence.mainMenu();
@@ -126,21 +194,24 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
 
   return {
     play() {
+      resetTextAnimation();
       sequence.play();
       const ready = onPlay?.();
       if (ready && typeof ready.then === 'function') ready.then(show);
       else show();
     },
-    about() { sequence.about(); show(); },
+    about() { resetTextAnimation(); sequence.about(); show(); },
     mainMenu() {
+      resetTextAnimation();
       if (dialog.open) dialog.close();
       sequence.mainMenu();
       onMenu?.();
     },
     conclude() {
+      resetTextAnimation();
       if (sequence.conclude()) show();
     },
-    fail() { if (sequence.fail()) show(); },
+    fail() { resetTextAnimation(); if (sequence.fail()) show(); },
     resumeInvestigation() { sequence.resume(); },
     refresh: render,
     failLoading() { loadFailed = true; render(); },

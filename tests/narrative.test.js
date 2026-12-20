@@ -4,6 +4,47 @@ import { TRACKS } from '../src/props/catalog.js';
 import { createNarrativeSequence } from '../src/narrative/sequence.js';
 import { createNarrative } from '../src/narrative/index.js';
 
+function fakeElement() {
+  const listeners = new Map();
+  const classes = new Set();
+  const element = {
+    open: false, hidden: false, disabled: false, dataset: {}, style: {}, children: [],
+    classList: { add(name) { classes.add(name); }, remove(name) { classes.delete(name); }, contains(name) { return classes.has(name); } },
+    addEventListener(name, handler) { listeners.set(name, handler); },
+    emit(name, event = {}) { listeners.get(name)?.(event); },
+    showModal() { this.open = true; }, close() { this.open = false; }, focus() {},
+    replaceChildren(...children) { this.children = children; },
+    querySelectorAll(selector) {
+      const found = [];
+      const visit = (node) => {
+        if (selector === '.dialogue-letter' && node.className === 'dialogue-letter') found.push(node);
+        node.children?.forEach(visit);
+      };
+      visit(this);
+      return found;
+    },
+  };
+  Object.defineProperty(element, 'textContent', {
+    get() { return this.children.length ? this.children.map((child) => child.textContent).join('') : (this._text ?? ''); },
+    set(value) { this._text = String(value); this.children = []; },
+  });
+  return element;
+}
+
+function fakeDocument({ reducedMotion = true } = {}) {
+  const elements = new Map();
+  return {
+    defaultView: { matchMedia: () => ({ matches: reducedMotion }), requestAnimationFrame(callback) { callback(); }, setTimeout, clearTimeout },
+    querySelector(selector) { if (!elements.has(selector)) elements.set(selector, fakeElement()); return elements.get(selector); },
+    createElement(tag) {
+      const element = fakeElement();
+      element.tagName = tag;
+      element.style.setProperty = function setProperty(name, value) { this[name] = value; };
+      return element;
+    },
+  };
+}
+
 test('menu, introduction, instructions and credits gate investigation access', () => {
   const sequence = createNarrativeSequence();
   assert.equal(sequence.phase, 'menu');
@@ -35,25 +76,7 @@ test('menu, introduction, instructions and credits gate investigation access', (
 });
 
 test('dialogue waits for loading and credits return to the menu', () => {
-  const elements = new Map();
-  const doc = {
-    querySelector(selector) {
-      if (!elements.has(selector)) {
-        const listeners = new Map();
-        elements.set(selector, {
-          open: false, hidden: false, dataset: {},
-          addEventListener(name, handler) { listeners.set(name, handler); },
-          emit(name) { listeners.get(name)?.(); },
-          showModal() { this.open = true; },
-          close() { this.open = false; },
-          focus() {},
-          replaceChildren(...children) { this.children = children; },
-        });
-      }
-      return elements.get(selector);
-    },
-    createElement() { return {}; },
-  };
+  const doc = fakeDocument();
   let ready = false;
   let began = 0;
   let returned = 0;
@@ -76,57 +99,45 @@ test('dialogue waits for loading and credits return to the menu', () => {
   assert.equal(narrative.phase, 'menu');
 });
 
-test('dialogue text fades in fully, Next advances, and Skip still bypasses the sequence', () => {
-  const elements = new Map();
-  const doc = {
-    querySelector(selector) {
-      if (!elements.has(selector)) {
-        const listeners = new Map();
-        elements.set(selector, {
-          open: false, hidden: false, dataset: {},
-          addEventListener(name, handler) { listeners.set(name, handler); },
-          emit(name) { listeners.get(name)?.(); },
-          showModal() { this.open = true; },
-          close() { this.open = false; },
-          focus() {},
-        });
-      }
-      return elements.get(selector);
-    },
-    createElement() { return {}; },
-  };
+test('dialogue letters fade sequentially, Next reveals immediately, and Skip still bypasses the sequence', () => {
+  const doc = fakeDocument({ reducedMotion: false });
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   const message = doc.querySelector('#narrative-message');
   const next = doc.querySelector('#narrative-next');
   narrative.play();
   assert.equal(message.textContent,
     'When people hear Library and Information Science, they usually think of libraries and librarians.');
+  const letters = message.querySelectorAll('.dialogue-letter');
+  assert.ok(letters.length > 50);
+  assert.equal(letters[0].style['--letter-delay'], '0ms');
+  assert.ok(Number.parseInt(letters.at(-1).style['--letter-delay'], 10) > 0);
   next.emit('click');
   assert.equal(narrative.phase, 'introduction');
+  assert.equal(letters[0].style.transitionDuration, '0ms');
+  assert.notEqual(message.textContent,
+    'But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.');
+  next.emit('click');
   assert.equal(message.textContent,
     'But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.');
   doc.querySelector('#narrative-skip').emit('click');
   assert.equal(narrative.phase, 'investigation');
 });
 
+test('six-track introduction animates the track names as individual letters', () => {
+  const doc = fakeDocument({ reducedMotion: false });
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  const next = doc.querySelector('#narrative-next');
+  narrative.play();
+  for (let i = 0; i < 4; i++) { next.emit('click'); next.emit('click'); }
+  assert.equal(narrative.phase, 'tracks');
+  const trackList = doc.querySelector('#narrative-track-list');
+  assert.equal(trackList.children.length, 6);
+  assert.ok(trackList.querySelectorAll('.dialogue-letter').length > 40);
+  assert.ok(Number.parseInt(trackList.querySelectorAll('.dialogue-letter').at(-1).style['--letter-delay'], 10) > 0);
+});
+
 test('Escape cannot dismiss dialogue or About and strand the narrative UI', () => {
-  const elements = new Map();
-  const doc = {
-    querySelector(selector) {
-      if (!elements.has(selector)) {
-        const listeners = new Map();
-        elements.set(selector, {
-          open: false, hidden: false, dataset: {},
-          addEventListener(name, handler) { listeners.set(name, handler); },
-          emit(name, event = {}) { listeners.get(name)?.(event); },
-          showModal() { this.open = true; },
-          close() { this.open = false; },
-          focus() {}, replaceChildren() {},
-        });
-      }
-      return elements.get(selector);
-    }, createElement() { return {}; },
-  };
+  const doc = fakeDocument();
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   const dialog = doc.querySelector('#narrative-ui');
   narrative.play();
@@ -152,41 +163,21 @@ test('Escape cannot dismiss dialogue or About and strand the narrative UI', () =
   escape();
 });
 
-test('failure replaces the prior message and restarts its fade entrance', () => {
-  const elements = new Map();
-  const frames = [];
-  const classes = new Set();
-  const doc = {
-    defaultView: { matchMedia: () => ({ matches: false }), requestAnimationFrame(callback) { frames.push(callback); } },
-    querySelector(selector) {
-      if (!elements.has(selector)) {
-        const listeners = new Map();
-        elements.set(selector, {
-          open: false, hidden: false, dataset: {},
-          classList: {
-            add(name) { classes.add(name); },
-            remove(name) { classes.delete(name); },
-          },
-          addEventListener(name, handler) { listeners.set(name, handler); },
-          emit(name, event = {}) { listeners.get(name)?.(event); },
-          showModal() { this.open = true; },
-          close() { this.open = false; },
-          focus() {}, replaceChildren() {},
-        });
-      }
-      return elements.get(selector);
-    }, createElement() { return {}; },
-  };
+test('failure replaces the prior message and restarts its letter fade entrance', () => {
+  const doc = fakeDocument({ reducedMotion: false });
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   narrative.play();
-  for (let i = 0; i < 10; i++) doc.querySelector('#narrative-next').emit('click');
+  for (let i = 0; i < 10; i++) {
+    doc.querySelector('#narrative-next').emit('click');
+    doc.querySelector('#narrative-next').emit('click');
+  }
   assert.equal(narrative.phase, 'investigation');
   narrative.fail();
   assert.equal(doc.querySelector('#narrative-message').textContent,
     'You were unable to identify the correct track. The evidence did not lead to the right conclusion.');
-  assert.ok(classes.has('message-entering'));
-  while (frames.length) frames.shift()();
-  assert.equal(classes.has('message-entering'), false);
+  const letters = doc.querySelector('#narrative-message').querySelectorAll('.dialogue-letter');
+  assert.ok(letters.length > 50);
+  assert.ok(Number.parseInt(letters.at(-1).style['--letter-delay'], 10) > 0);
 });
 
 test('skip starts a fresh investigation and skips the conclusion to About', () => {

@@ -42,14 +42,15 @@ body:not(.scene-ready) #office { visibility: hidden; }
   background-color: transparent;
   background-image: var(--scene-vignette);
   backdrop-filter: blur(0px);
-  transition: background-color 220ms ease, backdrop-filter 220ms ease;
+  transition: background-color 155ms ease-out, backdrop-filter 155ms ease-out;
 }
 body:has(#narrative-ui[open]) #scene-treatment,
 body:has(#journal-ui[open]) #scene-treatment,
-body:has(#pause-menu:not([hidden])) #scene-treatment,
+body:has(#pause-menu:not([hidden]):not([data-transition="leaving"])) #scene-treatment,
 body:has(#inspection-ui:not([hidden])) #scene-treatment {
   background-color: var(--scene-tint);
   backdrop-filter: blur(var(--scene-soft-blur));
+  transition-duration: 240ms;
 }
 #status { position: fixed; z-index: 10; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.8rem; padding: 1.5rem; background: #202120; color: var(--paper); font: 1rem/1.4 var(--serif); text-align: center; }
 #status::before { content: ''; width: 1.2rem; height: 1.2rem; border: 1px solid #77786a; border-top-color: var(--paper); border-radius: 50%; }

@@ -49,8 +49,12 @@
   font: 500 clamp(1.5rem, 3.1vw, 2.5rem)/1.35 var(--serif);
   text-shadow: 0 1px 5px #0008;
 }
-#narrative-message { opacity: 1; transition: opacity var(--text-transition-duration) ease; }
-#narrative-message.message-entering { opacity: 0; }
+.dialogue-letter {
+  opacity: 0;
+  transition: opacity var(--text-transition-duration) ease;
+  transition-delay: var(--letter-delay, 0ms);
+}
+.dialogue-letter.is-visible { opacity: 1; }
 #narrative-track-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
