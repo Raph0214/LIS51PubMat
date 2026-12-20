@@ -3,6 +3,7 @@ import { createNarrativeSequence } from './sequence.js';
 export function createNarrative({ document: doc = document, canBegin, onBegin, onPlay, onMenu, onRetry }) {
   const sequence = createNarrativeSequence();
   const dialog = doc.querySelector('#narrative-ui');
+  const content = doc.querySelector('.narrative-content');
   const message = doc.querySelector('#narrative-message');
   const tracks = doc.querySelector('#narrative-tracks');
   const trackList = doc.querySelector('#narrative-track-list');
@@ -17,7 +18,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   let previousMessage = null;
   let lastPhase = null;
   let viewChange = 0;
-  let viewChangeTimer = null;
+  let viewChangeListener = null;
   let textKey = null;
   let renderedTextKey = null;
   let currentSpans = [];
@@ -34,8 +35,11 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     currentSpans = [];
     previousMessage = null;
     viewChange++;
-    if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
-    viewChangeTimer = null;
+    if (viewChangeListener) {
+      content.removeEventListener('transitionend', viewChangeListener);
+      content.removeEventListener('transitioncancel', viewChangeListener);
+      viewChangeListener = null;
+    }
     dialog.classList?.remove('is-changing');
   }
 
@@ -103,14 +107,24 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     const phaseChanged = lastPhase !== null && lastPhase !== sequence.phase;
     if (phaseChanged && view.about && dialog.open && dialog.classList) {
       const change = ++viewChange;
-      if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
+      if (viewChangeListener) {
+        content.removeEventListener('transitionend', viewChangeListener);
+        content.removeEventListener('transitioncancel', viewChangeListener);
+        viewChangeListener = null;
+      }
       dialog.classList.add('is-changing');
-      const win = doc.defaultView ?? globalThis.window;
-      if (reducedMotion) dialog.classList.remove('is-changing');
-      else viewChangeTimer = win?.setTimeout?.(() => {
-        if (change === viewChange) dialog.classList.remove('is-changing');
-        viewChangeTimer = null;
-      }, 185) ?? null;
+      if (reducedMotion || !content?.addEventListener) dialog.classList.remove('is-changing');
+      else {
+        viewChangeListener = (event) => {
+          if (event.target !== content || event.propertyName !== 'opacity' || change !== viewChange) return;
+          content.removeEventListener('transitionend', viewChangeListener);
+          content.removeEventListener('transitioncancel', viewChangeListener);
+          viewChangeListener = null;
+          dialog.classList.remove('is-changing');
+        };
+        content.addEventListener('transitionend', viewChangeListener);
+        content.addEventListener('transitioncancel', viewChangeListener);
+      }
     }
     lastPhase = sequence.phase;
     message.hidden = !view.message;

@@ -111,6 +111,7 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   const css = read('src/style.css');
   const menus = read('src/menus/menus.css');
   const narrative = read('src/narrative/narrative.css');
+  const narrativeLogic = read('src/narrative/index.js');
   assert.match(css, /--scene-vignette:\s*radial-gradient/);
   assert.match(css, /#scene-treatment\s*\{[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*blur\(0px\)[^}]*transition:[^}]*backdrop-filter/);
   assert.match(css, /body:has\(#narrative-ui\[open\]\) #scene-treatment/);
@@ -125,6 +126,8 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   assert.match(narrative, /#narrative-ui\.is-changing \.narrative-content\s*\{\s*opacity: 0/);
   assert.doesNotMatch(narrative, /#narrative-ui\.is-changing \.narrative-content\s*\{[^}]*transform/);
   assert.doesNotMatch(narrative, /#narrative-ui\[open\]\[data-view="about"\]\s*\{[^}]*display: flex/);
+  assert.match(narrativeLogic, /content\.addEventListener\('transitionend', viewChangeListener\)/);
+  assert.doesNotMatch(narrativeLogic, /viewChangeTimer/);
   assert.match(css, /transition: background-color 155ms ease-out, backdrop-filter 155ms ease-out/);
   assert.match(css, /transition-duration: 240ms/);
   assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #pause-open/);

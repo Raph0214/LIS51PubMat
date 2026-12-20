@@ -11,6 +11,7 @@ function fakeElement() {
     open: false, hidden: false, disabled: false, dataset: {}, style: {}, children: [],
     classList: { add(name) { classes.add(name); }, remove(name) { classes.delete(name); }, contains(name) { return classes.has(name); } },
     addEventListener(name, handler) { listeners.set(name, handler); },
+    removeEventListener(name, handler) { if (listeners.get(name) === handler) listeners.delete(name); },
     emit(name, event = {}) { listeners.get(name)?.(event); },
     showModal() { this.open = true; }, close() { this.open = false; }, focus() {},
     replaceChildren(...children) { this.children = children; },
@@ -171,7 +172,11 @@ test('success dialogue starts one letter fade and keeps its About transition cen
   for (let i = 0; i < 3; i++) { doc.querySelector('#narrative-next').emit('click'); doc.querySelector('#narrative-next').emit('click'); }
   assert.equal(narrative.phase, 'about');
   assert.equal(doc.querySelector('#narrative-ui').dataset.view, 'about');
-  assert.equal(doc.querySelector('#narrative-ui').classList.contains('is-changing'), true);
+  const dialog = doc.querySelector('#narrative-ui');
+  const content = doc.querySelector('.narrative-content');
+  assert.equal(dialog.classList.contains('is-changing'), true);
+  content.emit('transitionend', { target: content, propertyName: 'opacity' });
+  assert.equal(dialog.classList.contains('is-changing'), false);
 });
 
 test('Escape cannot dismiss dialogue or About and strand the narrative UI', () => {
