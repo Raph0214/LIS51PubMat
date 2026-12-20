@@ -20,6 +20,11 @@ const evidenceStatuses = {
   'Membership Agreement': 'confirmed',
   'Preservation Sleeve': 'unmarked',
 };
+const journalData = (overrides = {}) => ({
+  targetTrack: 'Finance', durationSeconds: 74, evidenceStatuses, selectedTrack: null,
+  trackStatuses: trackStatuses(), directItem: { section: 'evidence', name: 'Ledger' }, changedTracks: [],
+  ...overrides,
+});
 const payload = (event, data, id = sessionId, timestamp = eventTimestamp) => ({
   sessionId: id, event, timestamp, data,
 });
@@ -122,40 +127,42 @@ test('approved embeds use session accents, footer metadata, event timestamps and
   const started = discordEmbed(payload('investigation_started', { targetTrack: 'Archiving' }), clientIp);
   assert.deepEqual(started.fields, [{ name: 'Target Track', value: 'Archiving' }]);
 
-  const confirmed = discordEmbed(payload('evidence_updated', {
-    clue: 'Ledger', targetTrack: 'Finance', status: 'confirmed', evidenceStatuses,
-    selectedTrack: null, trackStatuses: trackStatuses(),
-  }), clientIp);
-  assert.equal(confirmed.title, 'Evidence Updated');
-  assert.equal(confirmed.fields[0].name, 'Target Track');
-  assert.equal(confirmed.fields[1].name, 'Evidence');
-  assert.equal(confirmed.fields[1].inline, true);
-  assert.equal(confirmed.fields[2].inline, true);
-  assert.doesNotMatch(confirmed.fields[1].value, /```/);
-  assert.equal(confirmed.fields[1].value.includes(String.fromCharCode(27)), false);
-  assert.deepEqual(confirmed.fields[1].value.split('\n'), [
-    '✅ Ledger', '❌ Audit Trail', '▫️ Statistical Report', '✅ Membership Agreement', '▫️ Preservation Sleeve',
+  const updated = discordEmbed(payload('journal_updated', journalData({
+    trackStatuses: trackStatuses(null, ['Information Technology', 'Legal Information']),
+    directItem: { section: 'evidence', name: 'Ledger' }, changedTracks: ['Information Technology', 'Legal Information'],
+  })), clientIp);
+  assert.equal(updated.title, 'Journal Updated');
+  assert.deepEqual(updated.fields.slice(0, 2), [
+    { name: 'Result', value: 'Ongoing', inline: true }, { name: 'Duration', value: '1m 14s', inline: true },
   ]);
-  assert.equal(confirmed.fields[2].name, 'Track');
-  assert.equal(confirmed.fields[2].inline, true);
-  assert.doesNotMatch(confirmed.fields[1].value, /Confirmed|Crossed Off|Unmarked/);
-  assert.doesNotMatch(confirmed.fields[2].value, /Selected|Eliminated|Possible/);
-  assert.deepEqual(confirmed.fields[2].value.split('\n'), [
-    '▫️ Librarianship', '▫️ Archiving', '▫️ Information Technology',
-    '▫️ Health Information', '▫️ Legal Information', '▫️ Finance',
+  assert.equal(updated.fields[2].name, 'Evidence');
+  assert.equal(updated.fields[2].inline, true);
+  assert.equal(updated.fields[3].name, 'Tracks');
+  assert.equal(updated.fields[3].inline, true);
+  assert.doesNotMatch(updated.fields[2].value, /```/);
+  assert.equal(updated.fields[2].value.includes(String.fromCharCode(27)), false);
+  assert.deepEqual(updated.fields[2].value.split('\n'), [
+    '✅ Ledger**', '❌ Audit Trail', '▫️ Statistical Report', '✅ Membership Agreement', '▫️ Preservation Sleeve',
+  ]);
+  assert.doesNotMatch(updated.fields[2].value, /Confirmed|Crossed Off|Unmarked/);
+  assert.doesNotMatch(updated.fields[3].value, /Selected|Eliminated|Possible/);
+  assert.deepEqual(updated.fields[3].value.split('\n'), [
+    '▫️ Librarianship', '▫️ Archiving', '❌ Information Technology*',
+    '▫️ Health Information', '❌ Legal Information*', '▫️ Finance',
   ]);
 
-  const selected = discordEmbed(payload('track_selection_updated', {
-    selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses('Finance', ['Legal Information']),
-  }), clientIp);
-  assert.equal(selected.fields[1].value, confirmed.fields[1].value);
-  assert.match(selected.fields[2].value, /✅ Finance/);
-  assert.match(selected.fields[2].value, /❌ Legal Information/);
+  const selected = discordEmbed(payload('journal_updated', journalData({
+    selectedTrack: 'Finance', trackStatuses: trackStatuses('Finance', ['Legal Information']),
+    directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance', 'Legal Information'],
+  })), clientIp);
+  assert.equal(selected.fields[2].value, updated.fields[2].value.replace('Ledger**', 'Ledger'));
+  assert.match(selected.fields[3].value, /✅ Finance\*\*/);
+  assert.match(selected.fields[3].value, /❌ Legal Information\*/);
 
-  const unselected = discordEmbed(payload('track_selection_updated', {
-    selectedTrack: null, targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses(),
-  }), clientIp);
-  assert.doesNotMatch(unselected.fields[2].value, /Selected|---/);
+  const unselected = discordEmbed(payload('journal_updated', journalData({
+    selectedTrack: null, trackStatuses: trackStatuses(), directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance'],
+  })), clientIp);
+  assert.doesNotMatch(unselected.fields[3].value, /Selected|---/);
   assert.equal(unselected.footer.text, `${shortIp} • ${shortSessionId}`);
 });
 
@@ -169,9 +176,10 @@ test('all 243 evidence status combinations render in journal order with the corr
       statuses[name] = choices[remaining % choices.length];
       remaining = Math.floor(remaining / choices.length);
     }
-    const field = discordEmbed(payload('track_selection_updated', {
-      selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses: statuses, trackStatuses: trackStatuses('Finance'),
-    }), clientIp).fields[1];
+    const field = discordEmbed(payload('journal_updated', journalData({
+      selectedTrack: 'Finance', evidenceStatuses: statuses, trackStatuses: trackStatuses('Finance'),
+      directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance'],
+    })), clientIp).fields[2];
     const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
     const lines = names.map((name) => `${markers[statuses[name]]} ${name}`);
     assert.equal(field.value, lines.join('\n'));
@@ -197,7 +205,7 @@ test('completion results keep green and red indicators independent of the sessio
   assert.equal(correct.fields[1].inline, true);
   assert.equal(correct.fields[3].name, 'Evidence');
   assert.equal(correct.fields[3].inline, true);
-  assert.equal(correct.fields[4].name, 'Track');
+  assert.equal(correct.fields[4].name, 'Tracks');
   assert.equal(correct.fields[4].inline, true);
   assert.equal(incorrect.fields[0].value, ':x: Incorrect');
   assert.equal(correct.color, sessionAccentColor(sessionId));
@@ -318,16 +326,12 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   assert.equal((await send('game_opened', {})).status, 202);
   assert.equal((await send('investigation_started', { targetTrack: 'Librarianship' })).status, 202);
   assert.equal((await send('investigation_ended', {
-    targetTrack: 'Finance', durationSeconds: 272, evidenceStatuses,
-    selectedTrack: 'Finance', trackStatuses: trackStatuses('Finance', ['Legal Information']),
+    targetTrack: 'Finance', durationSeconds: 272,
   })).status, 202);
-  assert.equal((await send('evidence_updated', {
-    clue: 'Ledger', targetTrack: 'Librarianship', status: 'confirmed', evidenceStatuses,
-    selectedTrack: null, trackStatuses: trackStatuses(),
-  })).status, 202);
-  assert.equal((await send('track_selection_updated', {
-    selectedTrack: 'Finance', targetTrack: 'Librarianship', evidenceStatuses, trackStatuses: trackStatuses('Finance'),
-  })).status, 202);
+  assert.equal((await send('journal_updated', journalData({
+    targetTrack: 'Librarianship', selectedTrack: 'Finance', trackStatuses: trackStatuses('Finance', ['Legal Information']),
+    directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance', 'Legal Information'],
+  }))).status, 202);
   assert.equal((await send('investigation_completed', {
     result: 'incorrect', selectedTrack: 'Finance', targetTrack: 'Librarianship', evidenceStatuses,
     trackStatuses: trackStatuses('Finance'), durationSeconds: 272,
@@ -337,11 +341,11 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   assert.deepEqual(deliveries.map(({ url }) => url), [
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
-    env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
+    env.GAMEPLAY_DISCORD_WEBHOOK,
     env.TECHNICAL_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
   ]);
   assert.deepEqual(deliveries[0].message.allowed_mentions, { parse: [] });
-  const [opened, , ended, evidence, selection, completion, runtime] = deliveries.map(({ message }) => message.embeds[0]);
+  const [opened, , ended, journal, completion, runtime] = deliveries.map(({ message }) => message.embeds[0]);
   assert.equal(opened.title, 'Game Opened');
   assert.equal(opened.footer.text, `${shortIp} • ${shortSessionId}`);
   assert.equal(opened.fields, undefined);
@@ -353,25 +357,21 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   assert.equal(ended.timestamp, eventTimestamp);
   assert.equal(ended.fields[1].name, 'Target Track');
   assert.equal(ended.fields[1].value, 'Finance');
-  assert.equal(ended.fields[2].name, 'Evidence');
-  assert.equal(ended.fields[2].inline, true);
-  assert.equal(ended.fields[3].name, 'Track');
-  assert.equal(ended.fields[3].inline, true);
   assert.deepEqual(ended.fields, [
     { name: 'Duration', value: '4m 32s' },
     { name: 'Target Track', value: 'Finance' },
-    { name: 'Evidence', value: '✅ Ledger\n❌ Audit Trail\n▫️ Statistical Report\n✅ Membership Agreement\n▫️ Preservation Sleeve', inline: true },
-    { name: 'Track', value: '▫️ Librarianship\n▫️ Archiving\n▫️ Information Technology\n▫️ Health Information\n❌ Legal Information\n✅ Finance', inline: true },
   ]);
-  assert.equal(evidence.title, 'Evidence Updated');
-  assert.deepEqual(evidence.fields, [
-    { name: 'Target Track', value: 'Librarianship' },
-    { name: 'Evidence', value: '✅ Ledger\n❌ Audit Trail\n▫️ Statistical Report\n✅ Membership Agreement\n▫️ Preservation Sleeve', inline: true },
-    { name: 'Track', value: '▫️ Librarianship\n▫️ Archiving\n▫️ Information Technology\n▫️ Health Information\n▫️ Legal Information\n▫️ Finance', inline: true },
+  assert.equal(journal.title, 'Journal Updated');
+  assert.deepEqual(journal.fields.slice(0, 2), [
+    { name: 'Result', value: 'Ongoing', inline: true },
+    { name: 'Duration', value: '1m 14s', inline: true },
   ]);
-  assert.equal(selection.title, 'Track Selection Updated');
-  assert.equal(selection.fields[2].name, 'Track');
-  assert.match(selection.fields[2].value, /✅ Finance/);
+  assert.equal(journal.fields[2].name, 'Evidence');
+  assert.equal(journal.fields[2].inline, true);
+  assert.equal(journal.fields[3].name, 'Tracks');
+  assert.equal(journal.fields[3].inline, true);
+  assert.match(journal.fields[3].value, /✅ Finance\*\*/);
+  assert.match(journal.fields[3].value, /❌ Legal Information\*/);
   assert.equal(completion.title, 'Investigation Completed');
   assert.equal(completion.fields[0].value, ':x: Incorrect');
   assert.equal(completion.fields[1].value, '4m 32s');
@@ -379,19 +379,19 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   assert.equal(runtime.color, sessionAccentColor(sessionId));
   assert.equal(runtime.timestamp, eventTimestamp);
   assert.equal(runtime.footer.text, `${shortIp} • ${shortSessionId}`);
-  assert.equal(deliveries[7].message.embeds[0].fields[1].value, 'dialogue_transition');
+  assert.equal(deliveries[6].message.embeds[0].fields[1].value, 'dialogue_transition');
   assert.equal(JSON.stringify(opened).includes(clientIp), false);
   assert.doesNotMatch(JSON.stringify(ended.fields), new RegExp(clientIp));
   assert.doesNotMatch(JSON.stringify(runtime.fields), new RegExp(clientIp));
   assert.equal(ended.footer.text, `${shortIp} • ${shortSessionId}`);
-  assert.equal(evidence.footer.text, `${shortIp} • ${shortSessionId}`);
+  assert.equal(journal.footer.text, `${shortIp} • ${shortSessionId}`);
   for (const { message } of deliveries) {
     const [embed] = message.embeds;
     assert.equal(embed.footer.text, `${shortIp} • ${shortSessionId}`);
     const { footer, ...eventContent } = embed;
     assert.doesNotMatch(JSON.stringify(eventContent), new RegExp(sessionId));
     assert.doesNotMatch(JSON.stringify(eventContent), new RegExp(clientIp));
-    assert.equal(footer.text.includes('*'), false);
+    if (embed.title !== 'Journal Updated') assert.equal(footer.text.includes('*'), false);
   }
   assert.doesNotMatch(JSON.stringify(deliveries), /personal|email|arbitrary/i);
 });
@@ -470,13 +470,12 @@ test('Worker rejects unknown fields, invalid values, oversized bodies, and unapp
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, clientIp })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'arbitrary_discord_content' })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'game_closed', data: { extra: true } })), env)).status, 400);
-  assert.equal((await handleRequest(request(JSON.stringify(payload('evidence_updated', {
-    clue: 'Ledger', targetTrack: 'Finance', status: 'confirmed',
-    evidenceStatuses: { ...evidenceStatuses, Ledger: 'eliminated' }, selectedTrack: null, trackStatuses: trackStatuses(),
-  }))), env)).status, 400);
-  assert.equal((await handleRequest(request(JSON.stringify(payload('track_selection_updated', {
-    selectedTrack: null, targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses('Finance'),
-  }))), env)).status, 400);
+  assert.equal((await handleRequest(request(JSON.stringify(payload('journal_updated', journalData({
+    changedTracks: ['Not a track'],
+  })))), env)).status, 400);
+  for (const obsolete of ['evidence_updated', 'track_selection_updated']) {
+    assert.equal((await handleRequest(request(JSON.stringify(payload(obsolete, {}))), env)).status, 400);
+  }
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, timestamp: 'not-a-timestamp' })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify(valid), 'https://evil.example'), env)).status, 403);
   assert.equal((await handleRequest(request('x'.repeat(4097)), env)).status, 400);

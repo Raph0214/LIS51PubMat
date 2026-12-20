@@ -113,25 +113,24 @@ function validatePayload(payload) {
     return hasExactKeys(data, ['targetTrack']) && track(data.targetTrack) ? 'gameplay' : null;
   }
   if (event === 'investigation_ended') {
-    return hasExactKeys(data, ['targetTrack', 'durationSeconds', 'evidenceStatuses', 'selectedTrack', 'trackStatuses'])
+    return hasExactKeys(data, ['targetTrack', 'durationSeconds'])
+      && track(data.targetTrack) && duration(data.durationSeconds) ? 'gameplay' : null;
+  }
+  if (event === 'journal_updated') {
+    const directItem = data.directItem;
+    const validDirectItem = hasExactKeys(directItem, ['section', 'name'])
+      && (directItem.section === 'evidence' ? clue(directItem.name)
+        : directItem.section === 'tracks' ? track(directItem.name) : false);
+    const validChangedTracks = Array.isArray(data.changedTracks)
+      && data.changedTracks.length <= TRACK_ORDER.length
+      && data.changedTracks.every(track)
+      && new Set(data.changedTracks).size === data.changedTracks.length;
+    return hasExactKeys(data, ['targetTrack', 'durationSeconds', 'evidenceStatuses', 'selectedTrack', 'trackStatuses', 'directItem', 'changedTracks'])
       && track(data.targetTrack) && duration(data.durationSeconds)
       && validEvidenceStatuses(data.evidenceStatuses)
       && (data.selectedTrack === null || track(data.selectedTrack))
-      && validTrackStatuses(data.trackStatuses, data.selectedTrack) ? 'gameplay' : null;
-  }
-  if (event === 'evidence_updated') {
-    return hasExactKeys(data, ['clue', 'targetTrack', 'status', 'evidenceStatuses', 'selectedTrack', 'trackStatuses'])
-      && clue(data.clue) && track(data.targetTrack) && STATUSES.has(data.status)
-      && validEvidenceStatuses(data.evidenceStatuses) && data.evidenceStatuses[data.clue] === data.status
-      && (data.selectedTrack === null || track(data.selectedTrack))
       && validTrackStatuses(data.trackStatuses, data.selectedTrack)
-      ? 'gameplay' : null;
-  }
-  if (event === 'track_selection_updated') {
-    return hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses', 'trackStatuses'])
-      && (data.selectedTrack === null || track(data.selectedTrack))
-      && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
-      && validTrackStatuses(data.trackStatuses, data.selectedTrack)
+      && validDirectItem && validChangedTracks
       ? 'gameplay' : null;
   }
   if (event === 'investigation_completed') {
@@ -182,7 +181,8 @@ function evidenceField(data) {
   const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
   const lines = EVIDENCE.map((name) => {
     const status = data.evidenceStatuses[name];
-    return `${markers[status]} ${name}`;
+    const changed = data.directItem?.section === 'evidence' && data.directItem.name === name ? '**' : '';
+    return `${markers[status]} ${name}${changed}`;
   }).join('\n');
   return { name: 'Evidence', value: lines, inline: true };
 }
@@ -190,8 +190,12 @@ function evidenceField(data) {
 function trackField(data) {
   const markers = { selected: '✅', eliminated: '❌', possible: '▫️' };
   return {
-    name: 'Track',
-    value: TRACK_ORDER.map((name) => `${markers[data.trackStatuses[name]]} ${name}`).join('\n'),
+    name: 'Tracks',
+    value: TRACK_ORDER.map((name) => {
+      const changed = data.directItem?.section === 'tracks' && data.directItem.name === name ? '**'
+        : data.changedTracks?.includes(name) ? '*' : '';
+      return `${markers[data.trackStatuses[name]]} ${name}${changed}`;
+    }).join('\n'),
     inline: true,
   };
 }
@@ -218,17 +222,15 @@ export function discordEmbed(payload, clientIp) {
     fields.push(
       { name: 'Duration', value: formatDuration(data.durationSeconds) },
       { name: 'Target Track', value: data.targetTrack },
+    );
+  } else if (event === 'journal_updated') {
+    title = 'Journal Updated';
+    fields.push(
+      { name: 'Result', value: 'Ongoing', inline: true },
+      { name: 'Duration', value: formatDuration(data.durationSeconds), inline: true },
       evidenceField(data),
       trackField(data),
     );
-  } else if (event === 'evidence_updated') {
-    title = 'Evidence Updated';
-    fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(evidenceField(data), trackField(data));
-  } else if (event === 'track_selection_updated') {
-    title = 'Track Selection Updated';
-    fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(evidenceField(data), trackField(data));
   } else if (event === 'investigation_completed') {
     title = 'Investigation Completed';
     fields.push(

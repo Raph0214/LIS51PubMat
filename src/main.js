@@ -106,14 +106,14 @@ const narrative = createNarrative({
   },
   onBegin() {
     if (!officeReady) return false;
-    investigationEvents.start(targetTrack, journal.snapshot());
+    investigationEvents.start(targetTrack);
     actions.hidden = false;
     return true;
   },
   onRetry() {
     investigationEvents.end();
     if (!resetInvestigation()) return false;
-    investigationEvents.start(targetTrack, journal.snapshot());
+    investigationEvents.start(targetTrack);
     actions.hidden = false;
     return true;
   },
@@ -137,13 +137,16 @@ const journal = createJournal({
     investigationEvents.complete({ result: outcome, selectedTrack: session.selected, evidenceStatuses, trackStatuses });
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
-  onEvidenceChange({ clue, status, evidenceStatuses, selectedTrack, trackStatuses }) {
-    investigationEvents.updateState({ evidenceStatuses, selectedTrack, trackStatuses });
-    telemetry.emit('evidence_updated', { clue, targetTrack, status, evidenceStatuses, selectedTrack, trackStatuses });
-  },
-  onTrackSelected({ selectedTrack, evidenceStatuses, trackStatuses }) {
-    investigationEvents.updateState({ evidenceStatuses, selectedTrack, trackStatuses });
-    telemetry.emit('track_selection_updated', { selectedTrack, targetTrack, evidenceStatuses, trackStatuses });
+  onStateChange({ evidenceStatuses, selectedTrack, trackStatuses, directItem, changedTracks }) {
+    telemetry.emit('journal_updated', {
+      targetTrack,
+      durationSeconds: investigationEvents.elapsedSeconds(),
+      evidenceStatuses,
+      selectedTrack,
+      trackStatuses,
+      directItem,
+      changedTracks,
+    });
   },
 });
 const menus = createMenus({
@@ -156,7 +159,7 @@ const menus = createMenus({
   onRestart() {
     investigationEvents.end();
     if (!resetInvestigation()) return false;
-    investigationEvents.start(targetTrack, journal.snapshot());
+    investigationEvents.start(targetTrack);
     narrative.resumeInvestigation();
     return true;
   },

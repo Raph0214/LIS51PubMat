@@ -9,7 +9,7 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onCompleted, onEvidenceChange, onTrackSelected, onOpen, onClose,
+  design, session, onCompleted, onStateChange, onOpen, onClose,
   canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
@@ -82,6 +82,8 @@ export function createJournal({
     if (!button || !evidenceList.contains(button)) return;
     const row = button.closest('[data-evidence]');
     const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
+    const previousEvidenceStatuses = evidenceSnapshot();
+    const previousTrackStatuses = updateTracks();
     const status = statuses.get(name) === button.dataset.status ? 'unmarked' : button.dataset.status;
     statuses.set(name, status);
     row.dataset.mark = status;
@@ -91,19 +93,31 @@ export function createJournal({
     }
     feedback.textContent = '';
     const trackStatuses = updateTracks();
-    onEvidenceChange?.({
-      clue: name, status, evidenceStatuses: evidenceSnapshot(), selectedTrack: session.selected, trackStatuses,
-    });
+    const changedTracks = TRACKS.filter((track) => previousTrackStatuses[track] !== trackStatuses[track]);
+    const evidenceStatuses = evidenceSnapshot();
+    if (previousEvidenceStatuses[name] !== status || changedTracks.length) {
+      onStateChange?.({
+        evidenceStatuses, selectedTrack: session.selected, trackStatuses,
+        directItem: { section: 'evidence', name }, changedTracks,
+      });
+    }
   });
   tracksList.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-track-index]');
     if (!button || !tracksList.contains(button) || button.disabled) return;
     const track = TRACKS[Number(button.dataset.trackIndex)];
     if (deduceTracks(matrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
+    const previousTrackStatuses = updateTracks();
     if (!session.select(track)) return;
     feedback.textContent = '';
     const trackStatuses = updateTracks();
-    onTrackSelected?.({ selectedTrack: session.selected, evidenceStatuses: evidenceSnapshot(), trackStatuses });
+    const changedTracks = TRACKS.filter((name) => previousTrackStatuses[name] !== trackStatuses[name]);
+    if (changedTracks.length) {
+      onStateChange?.({
+        evidenceStatuses: evidenceSnapshot(), selectedTrack: session.selected, trackStatuses,
+        directItem: { section: 'tracks', name: track }, changedTracks,
+      });
+    }
     if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
   });
   doc.querySelector('#submit-answer').addEventListener('click', () => {
@@ -131,9 +145,6 @@ export function createJournal({
   return {
     get isOpen() { return dialog.open; },
     open, close,
-    snapshot() {
-      return { evidenceStatuses: evidenceSnapshot(), selectedTrack: session.selected, trackStatuses: updateTracks() };
-    },
     resetEvidence() {
       statuses.reset();
       feedback.textContent = '';

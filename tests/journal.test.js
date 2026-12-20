@@ -158,12 +158,9 @@ test('evidence controls toggle and replace each other', () => {
   assert.match(get('#track-summary').textContent, /6 of 6/);
 });
 
-test('every evidence status transition and track select/switch/unselect emits one complete snapshot', () => {
+test('journal state changes emit one consolidated snapshot with direct and indirect changes', () => {
   const events = [];
-  const { mark, choose } = fixture({
-    onEvidenceChange: (event) => events.push(['evidence', event]),
-    onTrackSelected: (track) => events.push(['track', track]),
-  });
+  const { mark, choose } = fixture({ onStateChange: (event) => events.push(event) });
   mark(0, 'confirmed');
   mark(0, 'confirmed');
   mark(0, 'eliminated');
@@ -172,28 +169,29 @@ test('every evidence status transition and track select/switch/unselect emits on
   mark(0, 'eliminated');
   mark(0, 'confirmed');
   mark(0, 'confirmed');
-  const evidenceEvents = events.filter(([type]) => type === 'evidence').map(([, event]) => event);
-  assert.deepEqual(evidenceEvents.map(({ status }) => status), [
+  assert.equal(events.length, 8);
+  assert.ok(events.every(({ directItem }) => directItem.section === 'evidence' && directItem.name === 'Ledger'));
+  assert.deepEqual(events.map(({ evidenceStatuses }) => evidenceStatuses.Ledger), [
     'confirmed', 'unmarked', 'eliminated', 'unmarked', 'confirmed', 'eliminated', 'confirmed', 'unmarked',
   ]);
-  assert.equal(evidenceEvents.length, 8);
-  assert.deepEqual(evidenceEvents.at(-1).evidenceStatuses, {
+  assert.deepEqual(events.at(-1).evidenceStatuses, {
     Ledger: 'unmarked', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
     'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
   });
-  assert.deepEqual(evidenceEvents[0].evidenceStatuses, {
+  assert.deepEqual(events[0].evidenceStatuses, {
     Ledger: 'confirmed', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
     'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
   });
-  assert.equal(Object.keys(evidenceEvents[0].trackStatuses).length, TRACKS.length);
-  assert.equal(Object.values(evidenceEvents[0].trackStatuses).includes('selected'), false);
+  assert.equal(Object.keys(events[0].trackStatuses).length, TRACKS.length);
+  assert.equal(Object.values(events[0].trackStatuses).includes('selected'), false);
 
   choose(1);
   choose(2);
   choose(2);
-  const selectionEvents = events.filter(([type]) => type === 'track').map(([, event]) => event);
+  const selectionEvents = events.slice(8);
+  assert.equal(events.length, 11);
   assert.deepEqual(selectionEvents.map(({ selectedTrack }) => selectedTrack), [TRACKS[1], TRACKS[2], null]);
-  assert.ok(selectionEvents.every(({ evidenceStatuses }) => evidenceStatuses.Ledger === 'unmarked'));
+  assert.ok(selectionEvents.every(({ directItem, evidenceStatuses }) => directItem.section === 'tracks' && evidenceStatuses.Ledger === 'unmarked'));
   assert.deepEqual(selectionEvents[0].trackStatuses, {
     Librarianship: 'possible', Archiving: 'selected', 'Information Technology': 'possible',
     'Health Information': 'possible', 'Legal Information': 'possible', Finance: 'possible',
@@ -213,12 +211,13 @@ test('opening the journal cleans up inspection immediately and only once', () =>
 });
 
 test('evidence updates report the post-deduction track state after clearing a newly eliminated selection', () => {
-  const evidenceEvents = [];
-  const { mark, choose } = fixture({ onEvidenceChange: (event) => evidenceEvents.push(event) });
+  const journalEvents = [];
+  const { mark, choose } = fixture({ onStateChange: (event) => journalEvents.push(event) });
   choose(TRACKS.indexOf('Information Technology'));
   mark(0, 'confirmed');
-  const [update] = evidenceEvents;
+  const update = journalEvents.at(-1);
   assert.equal(update.selectedTrack, null);
   assert.equal(update.trackStatuses['Information Technology'], 'eliminated');
   assert.equal(Object.values(update.trackStatuses).includes('selected'), false);
+  assert.deepEqual(update.changedTracks, ['Information Technology', 'Legal Information']);
 });

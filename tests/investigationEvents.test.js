@@ -6,30 +6,18 @@ test('active restart emits ended followed by started and starts a fresh timer', 
   const events = [];
   let time = 10_000;
   const logger = createInvestigationEvents({ emit: (...event) => events.push(event), now: () => time });
-  const initialState = {
-    evidenceStatuses: { Ledger: 'unmarked' },
-    selectedTrack: null,
-    trackStatuses: { Finance: 'possible' },
-  };
-  const previousState = {
-    evidenceStatuses: { Ledger: 'confirmed' },
-    selectedTrack: 'Finance',
-    trackStatuses: { Finance: 'selected' },
-  };
-  logger.start('Finance', initialState);
+  logger.start('Finance');
   time += 272_000;
-  logger.updateState(previousState);
-  logger.start('Archiving', { evidenceStatuses: { Ledger: 'unmarked' }, selectedTrack: null, trackStatuses: {} });
+  logger.start('Archiving');
   time += 61_000;
   assert.deepEqual(events, [
     ['investigation_started', { targetTrack: 'Finance' }],
-    ['investigation_ended', { targetTrack: 'Finance', ...previousState, durationSeconds: 272 }],
+    ['investigation_ended', { targetTrack: 'Finance', durationSeconds: 272 }],
     ['investigation_started', { targetTrack: 'Archiving' }],
   ]);
   assert.equal(logger.active, true);
   assert.deepEqual(logger.end(), {
-    targetTrack: 'Archiving', evidenceStatuses: { Ledger: 'unmarked' }, selectedTrack: null,
-    trackStatuses: {}, durationSeconds: 61,
+    targetTrack: 'Archiving', durationSeconds: 61,
   });
 });
 
@@ -70,15 +58,25 @@ test('abandonment ends only an active investigation and later start emits no res
   const events = [];
   let time = 500;
   const logger = createInvestigationEvents({ emit: (...event) => events.push(event), now: () => time });
-  const state = { evidenceStatuses: { Ledger: 'eliminated' }, selectedTrack: null, trackStatuses: { Finance: 'eliminated' } };
-  logger.start('Health Information', state);
+  logger.start('Health Information');
   time += 4_000;
-  assert.deepEqual(logger.end(), { targetTrack: 'Health Information', ...state, durationSeconds: 4 });
+  assert.deepEqual(logger.end(), { targetTrack: 'Health Information', durationSeconds: 4 });
   assert.equal(logger.end(), false);
   logger.start('Legal Information');
   assert.deepEqual(events.map(([event]) => event), [
     'investigation_started', 'investigation_ended', 'investigation_started',
   ]);
+});
+
+test('elapsed duration reports the current active investigation without changing its timer', () => {
+  let time = 1_000;
+  const logger = createInvestigationEvents({ now: () => time });
+  logger.start('Finance');
+  time += 9_999;
+  assert.equal(logger.elapsedSeconds(), 9);
+  assert.equal(logger.active, true);
+  time += 1_001;
+  assert.equal(logger.end().durationSeconds, 11);
 });
 
 test('a completed investigation is not ended again before a fresh start', () => {
