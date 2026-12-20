@@ -24,10 +24,34 @@ import { createJournal } from './journal/index.js';
 import { createInvestigationSession } from './investigation/session.js';
 import { createNarrative } from './narrative/index.js';
 import { createMenus } from './menus/index.js';
+import { createTelemetry } from './telemetry/client.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
+const telemetry = createTelemetry({ endpoint: import.meta.env.VITE_LOGGING_ENDPOINT });
+const ERROR_NAMES = new Set([
+  'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError', 'URIError', 'EvalError',
+  'UnhandledRejection', 'WebGLInitializationError', 'AssetLoadingError', 'RuntimeError',
+]);
+function errorName(error, fallback = 'Error') {
+  return ERROR_NAMES.has(error?.name) ? error.name : fallback;
+}
+window.addEventListener('error', (event) => {
+  telemetry.emit('javascript_error', { source: 'window_error', errorName: errorName(event.error) });
+});
+window.addEventListener('unhandledrejection', (event) => {
+  telemetry.emit('unhandled_rejection', {
+    source: 'unhandled_rejection', errorName: errorName(event.reason, 'UnhandledRejection'),
+  });
+});
+
+let targetTrack = null;
+function logInvestigationStart() {
+  telemetry.emit('investigation_started');
+  if (targetTrack) telemetry.emit('target_track_generated', { track: targetTrack });
+}
+
 const OPTIONAL_CONTEXT_CHANCE = 0.5;
 let renderer;
 try {
@@ -71,11 +95,13 @@ const narrative = createNarrative({
   },
   onBegin() {
     if (!officeReady) return false;
+    logInvestigationStart();
     actions.hidden = false;
     return true;
   },
   onRetry() {
     if (!resetInvestigation()) return false;
+    logInvestigationStart();
     actions.hidden = false;
     return true;
   },
@@ -94,8 +120,16 @@ const journal = createJournal({
   onOpen: () => interaction?.closeInspection(),
   onCompleted(result) {
     actions.hidden = true;
+    const answer = { selectedTrack: session.selected, targetTrack };
+    const outcome = result === 'success' ? 'correct' : 'incorrect';
+    telemetry.emit('investigation_completed', { result: outcome, ...answer });
+    telemetry.emit(outcome === 'correct' ? 'answer_correct' : 'answer_incorrect', answer);
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
+  onEvidenceChange({ clue, status }) {
+    telemetry.emit(status === 'confirmed' ? 'evidence_confirmed' : 'evidence_eliminated', { clue });
+  },
+  onTrackSelected(track) { telemetry.emit('track_selected', { track }); },
 });
 const menus = createMenus({
   canPause: () => narrative.investigationActive && !session.completed && (!interaction || interaction.canOpenJournal()),
@@ -106,6 +140,7 @@ const menus = createMenus({
   },
   onRestart() {
     if (!resetInvestigation()) return false;
+    logInvestigationStart();
     narrative.resumeInvestigation();
     return true;
   },
@@ -172,6 +207,7 @@ renderer.setAnimationLoop((time) => {
     effects.composer.render();
     if (profiling) renderTime = performance.now() - renderStart;
   } catch (error) {
+    telemetry.emit('runtime_failure', { source: 'render_loop', errorName: errorName(error, 'RuntimeError') });
     scenePrepared = false;
     document.body.classList.remove('scene-ready');
     document.querySelector('#main-menu').hidden = true;
@@ -194,7 +230,11 @@ renderer.setAnimationLoop((time) => {
 const assetUrl = `${import.meta.env.BASE_URL}assets/game.glb`;
 const loadErrors = [];
 const loadingManager = new THREE.LoadingManager();
-loadingManager.onError = (url) => loadErrors.push(url);
+loadingManager.onError = (url) => {
+  loadErrors.push(url);
+  const asset = url.split(/[?#]/, 1)[0].split('/').pop()?.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 96) || 'unknown-asset';
+  telemetry.emit('asset_load_failure', { asset });
+};
 new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(assetUrl).then(async (gltf) => {
   if (loadErrors.length) throw new Error('Office assets could not be loaded: ' + loadErrors.join(', '));
   const inspection = inspectScene(gltf.scene);
@@ -232,6 +272,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
     function reset() {
       try {
         const investigation = manager.reset();
+        targetTrack = investigation.targetTrack;
         session.start(investigation.targetTrack);
         journal.resetEvidence();
         interaction.reset();
@@ -240,6 +281,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
         if (sceneVisible) status.hidden = true;
         return true;
       } catch (error) {
+        telemetry.emit('runtime_failure', { source: 'investigation_setup', errorName: errorName(error, 'RuntimeError') });
         console.error('Investigation could not be generated', error);
         status.textContent = 'The investigation could not be generated. Check the console for details.';
         status.hidden = false;
@@ -269,6 +311,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
     console.info('GLB inspection ' + JSON.stringify(report));
   }
 }).catch((error) => {
+  telemetry.emit('runtime_failure', { source: 'scene_loading', errorName: errorName(error, 'RuntimeError') });
   console.error(error);
   status.textContent = 'The office could not be initialized. Check the console for details.';
   status.hidden = false;

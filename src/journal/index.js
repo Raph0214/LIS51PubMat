@@ -9,7 +9,8 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onCompleted, onOpen, onClose, canOpen = () => true, document: doc = document, window: win = window,
+  design, session, onCompleted, onEvidenceChange, onTrackSelected, onOpen, onClose,
+  canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
   const evidenceList = doc.querySelector('#journal-evidence');
@@ -75,6 +76,7 @@ export function createJournal({
     const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
     const status = statuses.get(name) === button.dataset.status ? 'unmarked' : button.dataset.status;
     statuses.set(name, status);
+    if (status === 'confirmed' || status === 'eliminated') onEvidenceChange?.({ clue: name, status });
     row.dataset.mark = status;
     row.querySelector('.evidence-mark').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === status).label;
     for (const action of row.querySelectorAll('button[data-status]')) {
@@ -89,6 +91,7 @@ export function createJournal({
     const track = TRACKS[Number(button.dataset.trackIndex)];
     if (deduceTracks(matrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
     if (!session.select(track)) return;
+    if (session.selected) onTrackSelected?.(session.selected);
     feedback.textContent = '';
     updateTracks();
     if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();

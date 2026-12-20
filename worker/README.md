@@ -1,0 +1,51 @@
+# Anonymous logging setup
+
+The game sends small, allowlisted events to a Cloudflare Worker. The Worker validates each event and forwards it to one private Discord webhook. The browser never receives either Discord webhook URL. No names, contact details, IP addresses, message text, or stack traces are included in event payloads.
+
+## Deploy the Worker
+
+1. Install or run Wrangler while signed in to the Cloudflare account that will host the Worker.
+2. Review `wrangler.toml`. `ALLOWED_ORIGINS` includes this repository's GitHub Pages origin and the default local Vite origins. If the site uses a custom domain or another local port, add only those exact origins.
+3. From the repository root, deploy with:
+
+   ```powershell
+   npx wrangler deploy --config worker/wrangler.toml
+   ```
+
+4. Copy the Worker endpoint printed by Wrangler. It is a public endpoint, not a secret.
+
+## Configure the Discord destinations
+
+Create two incoming webhooks in the private Discord server: one for gameplay events and one for technical events. Add their URLs to Cloudflare as Worker secrets; never put the URLs in this repository or the GitHub Pages build.
+
+```powershell
+npx wrangler secret put GAMEPLAY_DISCORD_WEBHOOK --config worker/wrangler.toml
+npx wrangler secret put TECHNICAL_DISCORD_WEBHOOK --config worker/wrangler.toml
+```
+
+Wrangler prompts for each secret. In the Cloudflare dashboard, the equivalent is **Workers & Pages → lis51-pubmat-logging → Settings → Variables and Secrets → Add secret** with the same two binding names.
+
+For local Worker testing, put the two bindings in `worker/.dev.vars`; that file is git-ignored. Do not commit it.
+
+## Connect the GitHub Pages build
+
+Set `VITE_LOGGING_ENDPOINT` to the deployed Worker endpoint in the environment used to build the static site. For GitHub Actions, add it as a repository variable and expose it to the Vite build step. For a local Vite build, set it in the ignored root `.env` file. This value is only the Worker endpoint; it is not a Discord webhook.
+
+If `VITE_LOGGING_ENDPOINT` is unset, telemetry is disabled and gameplay is unchanged.
+
+## Cloudflare protection
+
+The Worker accepts only `POST`/`OPTIONS` from the configured origins, checks an exact event schema, rejects unknown fields, and caps request bodies at 4 KB. CORS is not a rate limit for non-browser clients. In Cloudflare, add a Rate Limiting rule for the Worker endpoint's `POST /` requests, for example 60 requests per source IP per minute with a short block period. Review the rule against expected testing volume and the limits available on the account's plan. The Worker does not forward the source IP to Discord.
+
+## Test both channels
+
+With secrets configured, send one valid gameplay event and one valid technical event. Replace the endpoint with the Worker URL printed at deployment; no webhook URL is needed in these requests.
+
+```powershell
+curl.exe -i -X POST "https://YOUR-WORKER-ENDPOINT/" -H "Origin: https://raph0214.github.io" -H "Content-Type: application/json" --data-raw '{"sessionId":"8ef82163-0b6e-4c21-9c20-6b005be12831","event":"investigation_started","data":{}}'
+curl.exe -i -X POST "https://YOUR-WORKER-ENDPOINT/" -H "Origin: https://raph0214.github.io" -H "Content-Type: application/json" --data-raw '{"sessionId":"8ef82163-0b6e-4c21-9c20-6b005be12831","event":"runtime_failure","data":{"source":"render_loop","errorName":"RuntimeError"}}'
+```
+
+The first event should appear only in the gameplay channel; the second only in the technical channel. Valid requests return `202`. Invalid event shapes and disallowed origins are rejected with generic responses. A missing or failing webhook returns a generic unavailable response; the game ignores it.
+
+Gameplay event types are `investigation_started`, `target_track_generated`, `evidence_confirmed`, `evidence_eliminated`, `track_selected`, `investigation_completed`, `answer_correct`, and `answer_incorrect`. Technical events are `javascript_error`, `unhandled_rejection`, `asset_load_failure`, and `runtime_failure`.

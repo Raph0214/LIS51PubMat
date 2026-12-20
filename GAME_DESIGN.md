@@ -42,6 +42,7 @@ The introduction displays these messages in order.
 2. But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.
 3. From libraries and archives to hospitals, law offices, financial institutions, and the technology sector, LIS has many different fields.
 4. LIS has many different fields and areas of application. This activity focuses on six tracks, each dealing with information in a different context.
+5. Privacy notice: We collect anonymous gameplay events and technical errors for testing and send them to a private Discord server. We do not collect personal information.
 
 A separate screen lists Librarianship, Archiving, Information Technology, Health Information, Legal Information, and Finance. Continue opens the instructions.
 

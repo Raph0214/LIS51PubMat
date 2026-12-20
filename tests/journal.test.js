@@ -158,6 +158,22 @@ test('evidence controls toggle and replace each other', () => {
   assert.match(get('#track-summary').textContent, /6 of 6/);
 });
 
+test('evidence and track interaction expose only allowlisted gameplay event data', () => {
+  const events = [];
+  const { mark, choose } = fixture({
+    onEvidenceChange: (event) => events.push(['evidence', event]),
+    onTrackSelected: (track) => events.push(['track', track]),
+  });
+  mark(0, 'confirmed');
+  mark(1, 'eliminated');
+  choose(0);
+  assert.deepEqual(events, [
+    ['evidence', { clue: EVIDENCE_NAMES[0], status: 'confirmed' }],
+    ['evidence', { clue: EVIDENCE_NAMES[1], status: 'eliminated' }],
+    ['track', TRACKS[0]],
+  ]);
+});
+
 test('opening the journal cleans up inspection immediately and only once', () => {
   let cleaned = 0;
   const { journal } = fixture({ onOpen: () => cleaned++ });

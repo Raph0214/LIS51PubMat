@@ -58,7 +58,7 @@ test('menu, introduction, instructions and credits gate investigation access', (
   assert.equal(sequence.phase, 'menu');
   assert.equal(sequence.journalAvailable, false);
   sequence.play();
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     assert.equal(sequence.phase, 'introduction');
     assert.ok(sequence.view.message);
     assert.equal(sequence.investigationActive, false);
@@ -91,7 +91,7 @@ test('dialogue waits for loading and credits return to the menu', () => {
   const narrative = createNarrative({ document: doc, canBegin: () => ready, onBegin: () => began++, onMenu: () => returned++ });
   narrative.play();
   const next = doc.querySelector('#narrative-next');
-  for (let i = 0; i < 9; i++) next.emit('click');
+  for (let i = 0; i < 10; i++) next.emit('click');
   assert.equal(next.disabled, true);
   next.emit('click');
   assert.equal(began, 0);
@@ -136,7 +136,7 @@ test('six-track introduction animates the track names as individual letters', ()
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   const next = doc.querySelector('#narrative-next');
   narrative.play();
-  for (let i = 0; i < 4; i++) { next.emit('click'); next.emit('click'); }
+  for (let i = 0; i < 5; i++) { next.emit('click'); next.emit('click'); }
   assert.equal(narrative.phase, 'tracks');
   assert.equal(doc.querySelector('#narrative-ui').classList.contains('is-changing'), false);
   const trackList = doc.querySelector('#narrative-track-list');
@@ -150,7 +150,7 @@ test('refreshing a dialogue view does not rebuild or restart its active letter a
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   const next = doc.querySelector('#narrative-next');
   narrative.play();
-  for (let i = 0; i < 4; i++) { next.emit('click'); next.emit('click'); }
+  for (let i = 0; i < 5; i++) { next.emit('click'); next.emit('click'); }
   const trackList = doc.querySelector('#narrative-track-list');
   const trackNodes = [...trackList.children];
   narrative.refresh();
@@ -208,7 +208,7 @@ test('Escape cannot dismiss dialogue or About and strand the narrative UI', () =
   };
   escape();
   escape();
-  for (let i = 0; i < 10; i++) doc.querySelector('#narrative-next').emit('click');
+  for (let i = 0; i < 11; i++) doc.querySelector('#narrative-next').emit('click');
   assert.equal(narrative.phase, 'investigation');
   narrative.conclude();
   for (let i = 0; i < 3; i++) doc.querySelector('#narrative-next').emit('click');
@@ -222,7 +222,7 @@ test('failure replaces the prior message and restarts its letter fade entrance',
   const doc = fakeDocument({ reducedMotion: false });
   const narrative = createNarrative({ document: doc, canBegin: () => true });
   narrative.play();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 11; i++) {
     doc.querySelector('#narrative-next').emit('click');
     doc.querySelector('#narrative-next').emit('click');
   }
