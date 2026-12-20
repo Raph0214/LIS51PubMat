@@ -130,6 +130,7 @@ test('six-track introduction animates the track names as individual letters', ()
   narrative.play();
   for (let i = 0; i < 4; i++) { next.emit('click'); next.emit('click'); }
   assert.equal(narrative.phase, 'tracks');
+  assert.equal(doc.querySelector('#narrative-ui').classList.contains('is-changing'), false);
   const trackList = doc.querySelector('#narrative-track-list');
   assert.equal(trackList.children.length, 6);
   assert.ok(trackList.querySelectorAll('.dialogue-letter').length > 40);
@@ -149,6 +150,7 @@ test('refreshing a dialogue view does not rebuild or restart its active letter a
   next.emit('click');
   next.emit('click');
   assert.equal(narrative.phase, 'instructions');
+  assert.equal(doc.querySelector('#narrative-ui').classList.contains('is-changing'), false);
   const message = doc.querySelector('#narrative-message');
   const instructionLetters = [...message.querySelectorAll('.dialogue-letter')];
   narrative.refresh();
@@ -169,6 +171,7 @@ test('success dialogue starts one letter fade and keeps its About transition cen
   for (let i = 0; i < 3; i++) { doc.querySelector('#narrative-next').emit('click'); doc.querySelector('#narrative-next').emit('click'); }
   assert.equal(narrative.phase, 'about');
   assert.equal(doc.querySelector('#narrative-ui').dataset.view, 'about');
+  assert.equal(doc.querySelector('#narrative-ui').classList.contains('is-changing'), true);
 });
 
 test('Escape cannot dismiss dialogue or About and strand the narrative UI', () => {

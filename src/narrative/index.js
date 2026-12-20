@@ -101,7 +101,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     if (!view) return;
     dialog.dataset.view = sequence.phase;
     const phaseChanged = lastPhase !== null && lastPhase !== sequence.phase;
-    if (phaseChanged && dialog.open && dialog.classList) {
+    if (phaseChanged && view.about && dialog.open && dialog.classList) {
       const change = ++viewChange;
       if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
       dialog.classList.add('is-changing');
