@@ -21,9 +21,13 @@ export function createTelemetry({
   sessionId = makeSessionId(),
   sendBeacon = globalThis.navigator?.sendBeacon?.bind(globalThis.navigator),
   BlobClass = globalThis.Blob,
+  now = Date.now,
+  technicalDedupeMs = 60_000,
 } = {}) {
   const target = validEndpoint(endpoint);
   let closeSent = false;
+  const recentTechnicalErrors = new Map();
+  const maxTechnicalFingerprints = 100;
 
   function emit(event, data = {}) {
     if (!target || typeof fetcher !== 'function') return;
@@ -40,6 +44,30 @@ export function createTelemetry({
     } catch {
       // Telemetry is best effort and must not affect the game.
     }
+  }
+
+  function emitTechnical(event, data = {}, error = null) {
+    const parts = [event, data.source, data.errorName, error?.name, error?.message, error?.stack];
+    const signature = parts.map((part) => String(part ?? '')).join('\u001f');
+    // Keep only a short local fingerprint; raw error details never leave the browser.
+    let fingerprint = 2166136261;
+    for (let index = 0; index < signature.length; index++) {
+      fingerprint ^= signature.charCodeAt(index);
+      fingerprint = Math.imul(fingerprint, 16777619);
+    }
+    const key = (fingerprint >>> 0).toString(16);
+    const time = now();
+    for (const [previousKey, timestamp] of recentTechnicalErrors) {
+      if (time - timestamp >= technicalDedupeMs) recentTechnicalErrors.delete(previousKey);
+    }
+    const previousTime = recentTechnicalErrors.get(key);
+    if (previousTime !== undefined && time - previousTime < technicalDedupeMs) return false;
+    if (recentTechnicalErrors.size >= maxTechnicalFingerprints) {
+      recentTechnicalErrors.delete(recentTechnicalErrors.keys().next().value);
+    }
+    recentTechnicalErrors.set(key, time);
+    emit(event, data);
+    return true;
   }
 
   function close() {
@@ -75,7 +103,7 @@ export function createTelemetry({
     emit('game_opened');
   }
 
-  return { sessionId, emit, open, close };
+  return { sessionId, emit, emitTechnical, open, close };
 }
 
 export function attachPageLifecycle(telemetry, windowTarget = globalThis.window) {

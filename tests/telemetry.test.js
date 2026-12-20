@@ -53,6 +53,28 @@ test('telemetry silently ignores an unset endpoint and failed requests', async (
   assert.equal(calls, 1);
 });
 
+test('technical telemetry deduplicates identical errors without sending messages or stacks', async () => {
+  const calls = [];
+  let time = 1_000;
+  const telemetry = createTelemetry({
+    endpoint: 'https://worker.example.workers.dev/',
+    now: () => time,
+    fetcher: (...args) => { calls.push(args); return Promise.resolve({ ok: true }); },
+  });
+  const error = new TypeError('private-looking details');
+  error.stack = 'private-looking stack';
+  const data = { source: 'unhandled_rejection', errorName: 'TypeError' };
+  assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), true);
+  assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), false);
+  await Promise.resolve();
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(calls[0][1].body, /private-looking/);
+  time += 60_000;
+  assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), true);
+  await Promise.resolve();
+  assert.equal(calls.length, 2);
+});
+
 test('page lifecycle logs opening and deduplicates close events while reusing its session', async () => {
   const handlers = new Map();
   const page = {
@@ -122,9 +144,10 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   assert.equal((await send('investigation_started', {})).status, 202);
   assert.equal((await send('evidence_confirmed', { clue: 'Ledger' })).status, 202);
   assert.equal((await send('runtime_failure', { source: 'render_loop', errorName: 'RuntimeError' })).status, 202);
+  assert.equal((await send('runtime_failure', { source: 'dialogue_transition', errorName: 'TypeError' })).status, 202);
   assert.deepEqual(deliveries.map(({ url }) => url), [
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
-    env.GAMEPLAY_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
+    env.GAMEPLAY_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
   ]);
   assert.deepEqual(deliveries[0].message.allowed_mentions, { parse: [] });
   const [opened, , confirmed, runtime] = deliveries.map(({ message }) => message.embeds[0]);
@@ -139,6 +162,7 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
     { name: 'Error type', value: 'RuntimeError', inline: true },
     { name: 'Source', value: 'render_loop', inline: true },
   ]);
+  assert.equal(deliveries[4].message.embeds[0].fields[1].value, 'dialogue_transition');
   assert.doesNotMatch(JSON.stringify(deliveries), /personal|email|arbitrary/i);
 });
 
@@ -163,6 +187,26 @@ test('Worker accepts the beacon content type and formats game_closed as a gamepl
   assert.equal(response.status, 202);
   assert.equal(deliveries[0].embeds[0].title, 'Game closed');
   assert.equal(deliveries[0].embeds[0].footer.text, `Session ${sessionId.slice(0, 8)}`);
+});
+
+test('Worker rejects malformed opening and closing payloads while accepting exact lifecycle data', async (context) => {
+  const originalFetch = globalThis.fetch;
+  const deliveries = [];
+  globalThis.fetch = async (_url, init) => {
+    deliveries.push(JSON.parse(init.body));
+    return new Response(null, { status: 204 });
+  };
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const send = (event, data) => handleRequest(new Request('https://worker.example.workers.dev/', {
+    method: 'POST',
+    headers: { Origin: 'https://raph0214.github.io', 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ sessionId, event, data }),
+  }), env);
+  assert.equal((await send('game_opened', {})).status, 202);
+  assert.equal((await send('game_closed', {})).status, 202);
+  assert.equal((await send('game_opened', { source: 'extra' })).status, 400);
+  assert.equal((await send('game_closed', null)).status, 400);
+  assert.deepEqual(deliveries.map(({ embeds }) => embeds[0].title), ['Game opened', 'Game closed']);
 });
 
 test('allowed CORS preflight returns 204 with CORS headers and no response body', async () => {

@@ -8,7 +8,7 @@ const ERROR_NAMES = new Set([
 ]);
 const TECHNICAL_SOURCES = new Set([
   'window_error', 'unhandled_rejection', 'webgl_initialization', 'render_loop',
-  'investigation_setup', 'scene_loading', 'lighting_setup',
+  'investigation_setup', 'scene_loading', 'lighting_setup', 'dialogue_transition',
 ]);
 const MAX_BODY_BYTES = 4096;
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

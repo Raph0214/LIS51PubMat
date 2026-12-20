@@ -107,6 +107,23 @@ test('dialogue waits for loading and credits return to the menu', () => {
   assert.equal(narrative.phase, 'menu');
 });
 
+test('rejected camera-to-dialogue transition is handled by the narrative error callback', async () => {
+  const doc = fakeDocument();
+  const failure = new TypeError('transition failed');
+  const errors = [];
+  const narrative = createNarrative({
+    document: doc,
+    canBegin: () => true,
+    onPlay: () => Promise.reject(failure),
+    onError: (error) => errors.push(error),
+  });
+  narrative.play();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(errors, [failure]);
+  assert.equal(doc.querySelector('#narrative-ui').open, false);
+});
+
 test('dialogue letters fade sequentially, Next reveals immediately, and Skip still bypasses the sequence', () => {
   const doc = fakeDocument({ reducedMotion: false });
   const narrative = createNarrative({ document: doc, canBegin: () => true });

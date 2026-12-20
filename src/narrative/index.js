@@ -1,6 +1,6 @@
 import { createNarrativeSequence } from './sequence.js';
 
-export function createNarrative({ document: doc = document, canBegin, onBegin, onPlay, onMenu, onRetry }) {
+export function createNarrative({ document: doc = document, canBegin, onBegin, onPlay, onMenu, onRetry, onError }) {
   const sequence = createNarrativeSequence();
   const dialog = doc.querySelector('#narrative-ui');
   const content = doc.querySelector('.narrative-content');
@@ -238,7 +238,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
       resetTextAnimation();
       sequence.play();
       const ready = onPlay?.();
-      if (ready && typeof ready.then === 'function') ready.then(show);
+      if (ready && typeof ready.then === 'function') ready.then(show).catch((error) => onError?.(error));
       else show();
     },
     about() { resetTextAnimation(); sequence.about(); show(); },

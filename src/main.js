@@ -38,13 +38,21 @@ const ERROR_NAMES = new Set([
 function errorName(error, fallback = 'Error') {
   return ERROR_NAMES.has(error?.name) ? error.name : fallback;
 }
+function isExpectedCancellation(reason) {
+  try {
+    return reason?.name === 'AbortError' || reason?.name === 'CanceledError';
+  } catch {
+    return false;
+  }
+}
 window.addEventListener('error', (event) => {
-  telemetry.emit('javascript_error', { source: 'window_error', errorName: errorName(event.error) });
+  telemetry.emitTechnical('javascript_error', { source: 'window_error', errorName: errorName(event.error) }, event.error);
 });
 window.addEventListener('unhandledrejection', (event) => {
-  telemetry.emit('unhandled_rejection', {
+  if (isExpectedCancellation(event.reason)) return;
+  telemetry.emitTechnical('unhandled_rejection', {
     source: 'unhandled_rejection', errorName: errorName(event.reason, 'UnhandledRejection'),
-  });
+  }, event.reason);
 });
 
 let targetTrack = null;
@@ -88,6 +96,11 @@ const session = createInvestigationSession();
 const actions = document.querySelector('#office-actions');
 const narrative = createNarrative({
   canBegin: () => officeReady,
+  onError(error) {
+    telemetry.emitTechnical('runtime_failure', {
+      source: 'dialogue_transition', errorName: errorName(error, 'RuntimeError'),
+    }, error);
+  },
   onPlay() {
     interaction?.reset();
     menus.game();
@@ -208,7 +221,7 @@ renderer.setAnimationLoop((time) => {
     effects.composer.render();
     if (profiling) renderTime = performance.now() - renderStart;
   } catch (error) {
-    telemetry.emit('runtime_failure', { source: 'render_loop', errorName: errorName(error, 'RuntimeError') });
+    telemetry.emitTechnical('runtime_failure', { source: 'render_loop', errorName: errorName(error, 'RuntimeError') }, error);
     scenePrepared = false;
     document.body.classList.remove('scene-ready');
     document.querySelector('#main-menu').hidden = true;
@@ -282,7 +295,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
         if (sceneVisible) status.hidden = true;
         return true;
       } catch (error) {
-        telemetry.emit('runtime_failure', { source: 'investigation_setup', errorName: errorName(error, 'RuntimeError') });
+        telemetry.emitTechnical('runtime_failure', { source: 'investigation_setup', errorName: errorName(error, 'RuntimeError') }, error);
         console.error('Investigation could not be generated', error);
         status.textContent = 'The investigation could not be generated. Check the console for details.';
         status.hidden = false;
@@ -312,7 +325,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
     console.info('GLB inspection ' + JSON.stringify(report));
   }
 }).catch((error) => {
-  telemetry.emit('runtime_failure', { source: 'scene_loading', errorName: errorName(error, 'RuntimeError') });
+  telemetry.emitTechnical('runtime_failure', { source: 'scene_loading', errorName: errorName(error, 'RuntimeError') }, error);
   console.error(error);
   status.textContent = 'The office could not be initialized. Check the console for details.';
   status.hidden = false;
