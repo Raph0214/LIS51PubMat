@@ -74,8 +74,28 @@ test('telemetry silently ignores an unset endpoint and failed requests', async (
     fetcher: () => { calls++; return Promise.reject(new Error('network unavailable')); },
   });
   assert.doesNotThrow(() => telemetry.emit('investigation_started'));
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls, 1);
+});
+
+test('gameplay event requests stay ordered even while an earlier request is pending', async () => {
+  const calls = [];
+  let resolveFirst;
+  const telemetry = createTelemetry({
+    endpoint: 'https://worker.example.workers.dev/',
+    fetcher: (_url, request) => {
+      calls.push(JSON.parse(request.body).event);
+      if (calls.length === 1) return new Promise((resolve) => { resolveFirst = resolve; });
+      return Promise.resolve({ ok: true });
+    },
+  });
+  telemetry.emit('investigation_ended', { targetTrack: 'Finance', durationSeconds: 42 });
+  telemetry.emit('investigation_started', { targetTrack: 'Archiving' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['investigation_ended']);
+  resolveFirst({ ok: true });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ['investigation_ended', 'investigation_started']);
 });
 
 test('technical telemetry deduplicates identical errors without sending messages or stacks', async () => {
@@ -91,12 +111,12 @@ test('technical telemetry deduplicates identical errors without sending messages
   const data = { source: 'unhandled_rejection', errorName: 'TypeError' };
   assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), true);
   assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), false);
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls.length, 1);
   assert.doesNotMatch(calls[0][1].body, /private-looking/);
   time += 60_000;
   assert.equal(telemetry.emitTechnical('unhandled_rejection', data, error), true);
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(calls.length, 2);
 });
 
@@ -135,18 +155,19 @@ test('approved embeds use session accents, footer metadata, event timestamps and
   assert.deepEqual(updated.fields.slice(0, 2), [
     { name: 'Result', value: 'Ongoing', inline: true }, { name: 'Duration', value: '1m 14s', inline: true },
   ]);
-  assert.equal(updated.fields[2].name, 'Evidence');
-  assert.equal(updated.fields[2].inline, true);
-  assert.equal(updated.fields[3].name, 'Tracks');
+  assert.deepEqual(updated.fields.map(({ name }) => name), ['Result', 'Duration', 'Target Track', 'Evidence', 'Tracks']);
+  assert.equal(updated.fields[2].value, 'Finance');
+  assert.equal(updated.fields[2].inline, undefined);
   assert.equal(updated.fields[3].inline, true);
-  assert.doesNotMatch(updated.fields[2].value, /```/);
-  assert.equal(updated.fields[2].value.includes(String.fromCharCode(27)), false);
-  assert.deepEqual(updated.fields[2].value.split('\n'), [
+  assert.equal(updated.fields[4].inline, true);
+  assert.doesNotMatch(updated.fields[3].value, /```/);
+  assert.equal(updated.fields[3].value.includes(String.fromCharCode(27)), false);
+  assert.deepEqual(updated.fields[3].value.split('\n'), [
     '✅ Ledger**', '❌ Audit Trail', '▫️ Statistical Report', '✅ Membership Agreement', '▫️ Preservation Sleeve',
   ]);
-  assert.doesNotMatch(updated.fields[2].value, /Confirmed|Crossed Off|Unmarked/);
-  assert.doesNotMatch(updated.fields[3].value, /Selected|Eliminated|Possible/);
-  assert.deepEqual(updated.fields[3].value.split('\n'), [
+  assert.doesNotMatch(updated.fields[3].value, /Confirmed|Crossed Off|Unmarked/);
+  assert.doesNotMatch(updated.fields[4].value, /Selected|Eliminated|Possible/);
+  assert.deepEqual(updated.fields[4].value.split('\n'), [
     '▫️ Librarianship', '▫️ Archiving', '❌ Information Technology*',
     '▫️ Health Information', '❌ Legal Information*', '▫️ Finance',
   ]);
@@ -155,14 +176,14 @@ test('approved embeds use session accents, footer metadata, event timestamps and
     selectedTrack: 'Finance', trackStatuses: trackStatuses('Finance', ['Legal Information']),
     directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance', 'Legal Information'],
   })), clientIp);
-  assert.equal(selected.fields[2].value, updated.fields[2].value.replace('Ledger**', 'Ledger'));
-  assert.match(selected.fields[3].value, /✅ Finance\*\*/);
-  assert.match(selected.fields[3].value, /❌ Legal Information\*/);
+  assert.equal(selected.fields[3].value, updated.fields[3].value.replace('Ledger**', 'Ledger'));
+  assert.match(selected.fields[4].value, /✅ Finance\*\*/);
+  assert.match(selected.fields[4].value, /❌ Legal Information\*/);
 
   const unselected = discordEmbed(payload('journal_updated', journalData({
     selectedTrack: null, trackStatuses: trackStatuses(), directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance'],
   })), clientIp);
-  assert.doesNotMatch(unselected.fields[3].value, /Selected|---/);
+  assert.doesNotMatch(unselected.fields[4].value, /Selected|---/);
   assert.equal(unselected.footer.text, `${shortIp} • ${shortSessionId}`);
 });
 
@@ -179,7 +200,7 @@ test('all 243 evidence status combinations render in journal order with the corr
     const field = discordEmbed(payload('journal_updated', journalData({
       selectedTrack: 'Finance', evidenceStatuses: statuses, trackStatuses: trackStatuses('Finance'),
       directItem: { section: 'tracks', name: 'Finance' }, changedTracks: ['Finance'],
-    })), clientIp).fields[2];
+    })), clientIp).fields[3];
     const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
     const lines = names.map((name) => `${markers[statuses[name]]} ${name}`);
     assert.equal(field.value, lines.join('\n'));
@@ -205,6 +226,8 @@ test('completion results keep green and red indicators independent of the sessio
   assert.equal(correct.fields[1].inline, true);
   assert.equal(correct.fields[3].name, 'Evidence');
   assert.equal(correct.fields[3].inline, true);
+  assert.equal(correct.fields[2].name, 'Target Track');
+  assert.equal(correct.fields[2].value, 'Finance');
   assert.equal(correct.fields[4].name, 'Tracks');
   assert.equal(correct.fields[4].inline, true);
   assert.equal(incorrect.fields[0].value, ':x: Incorrect');
@@ -366,12 +389,12 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
     { name: 'Result', value: 'Ongoing', inline: true },
     { name: 'Duration', value: '1m 14s', inline: true },
   ]);
-  assert.equal(journal.fields[2].name, 'Evidence');
-  assert.equal(journal.fields[2].inline, true);
-  assert.equal(journal.fields[3].name, 'Tracks');
+  assert.deepEqual(journal.fields.map(({ name }) => name), ['Result', 'Duration', 'Target Track', 'Evidence', 'Tracks']);
+  assert.equal(journal.fields[2].value, 'Librarianship');
   assert.equal(journal.fields[3].inline, true);
-  assert.match(journal.fields[3].value, /✅ Finance\*\*/);
-  assert.match(journal.fields[3].value, /❌ Legal Information\*/);
+  assert.equal(journal.fields[4].inline, true);
+  assert.match(journal.fields[4].value, /✅ Finance\*\*/);
+  assert.match(journal.fields[4].value, /❌ Legal Information\*/);
   assert.equal(completion.title, 'Investigation Completed');
   assert.equal(completion.fields[0].value, ':x: Incorrect');
   assert.equal(completion.fields[1].value, '4m 32s');

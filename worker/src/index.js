@@ -228,6 +228,7 @@ export function discordEmbed(payload, clientIp) {
     fields.push(
       { name: 'Result', value: 'Ongoing', inline: true },
       { name: 'Duration', value: formatDuration(data.durationSeconds), inline: true },
+      { name: 'Target Track', value: data.targetTrack },
       evidenceField(data),
       trackField(data),
     );

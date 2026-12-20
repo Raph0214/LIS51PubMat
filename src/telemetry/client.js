@@ -26,6 +26,7 @@ export function createTelemetry({
 } = {}) {
   const target = validEndpoint(endpoint);
   let closeSent = false;
+  let deliveryQueue = Promise.resolve();
   const recentTechnicalErrors = new Map();
   const maxTechnicalFingerprints = 100;
 
@@ -37,7 +38,7 @@ export function createTelemetry({
     if (!target || typeof fetcher !== 'function') return;
     try {
       const body = createPayload(event, data);
-      Promise.resolve().then(() => fetcher(target, {
+      deliveryQueue = deliveryQueue.then(() => fetcher(target, {
         method: 'POST',
         mode: 'cors',
         credentials: 'omit',
