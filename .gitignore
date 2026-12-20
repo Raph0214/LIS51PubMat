@@ -91,6 +91,7 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+benchmark-results/
 
 # Gatsby files
 .cache/

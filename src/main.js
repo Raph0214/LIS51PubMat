@@ -186,6 +186,7 @@ let previousTime = performance.now();
 const profiling = import.meta.env.DEV && new URLSearchParams(window.location.search).has('profile');
 const frameTimes = [];
 let renderTime = 0;
+let officeFramesSkippedForInspection = 0;
 if (profiling) {
   renderer.info.autoReset = false;
   window.officeProfile = {
@@ -204,6 +205,7 @@ if (profiling) {
         inspection: inspectionRenderStats(), camera: camera.quaternion.toArray(),
         cameraPosition: camera.position.toArray(), cameraFov: camera.fov,
         cameraTransition: cameraTransition.isActive, cameraTransitionProgress: cameraTransition.progress, renderTime,
+        frameSamples: frameTimes.length, officeFramesSkippedForInspection,
         frameMedian: sorted[Math.floor(sorted.length / 2)] ?? null,
         frameP95: sorted[Math.floor(sorted.length * 0.95)] ?? null,
       };
@@ -222,9 +224,16 @@ renderer.setAnimationLoop((time) => {
   interaction?.update(delta);
   cameraTransition.update(delta);
   try {
-    const renderStart = profiling ? performance.now() : 0;
-    effects.composer.render();
-    if (profiling) renderTime = performance.now() - renderStart;
+    if (interaction?.isInspecting) {
+      if (profiling) {
+        officeFramesSkippedForInspection++;
+        renderTime = 0;
+      }
+    } else {
+      const renderStart = profiling ? performance.now() : 0;
+      effects.composer.render();
+      if (profiling) renderTime = performance.now() - renderStart;
+    }
   } catch (error) {
     telemetry.emitTechnical('runtime_failure', { source: 'render_loop', errorName: errorName(error, 'RuntimeError') }, error);
     scenePrepared = false;
