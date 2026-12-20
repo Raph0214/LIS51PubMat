@@ -158,38 +158,40 @@ test('evidence controls toggle and replace each other', () => {
   assert.match(get('#track-summary').textContent, /6 of 6/);
 });
 
-test('evidence and track interaction expose only allowlisted gameplay event data', () => {
+test('every evidence status transition and track select/switch/unselect emits one complete snapshot', () => {
   const events = [];
   const { mark, choose } = fixture({
     onEvidenceChange: (event) => events.push(['evidence', event]),
     onTrackSelected: (track) => events.push(['track', track]),
   });
   mark(0, 'confirmed');
-  mark(1, 'eliminated');
-  choose(0);
-  assert.deepEqual(events, [
-    ['evidence', {
-      clue: EVIDENCE_NAMES[0], status: 'confirmed',
-      evidenceStatuses: {
-        Ledger: 'confirmed', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
-        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
-      },
-    }],
-    ['evidence', {
-      clue: EVIDENCE_NAMES[1], status: 'eliminated',
-      evidenceStatuses: {
-        Ledger: 'confirmed', 'Audit Trail': 'eliminated', 'Statistical Report': 'unmarked',
-        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
-      },
-    }],
-    ['track', {
-      selectedTrack: TRACKS[0],
-      evidenceStatuses: {
-        Ledger: 'confirmed', 'Audit Trail': 'eliminated', 'Statistical Report': 'unmarked',
-        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
-      },
-    }],
+  mark(0, 'confirmed');
+  mark(0, 'eliminated');
+  mark(0, 'eliminated');
+  mark(0, 'confirmed');
+  mark(0, 'eliminated');
+  mark(0, 'confirmed');
+  mark(0, 'confirmed');
+  const evidenceEvents = events.filter(([type]) => type === 'evidence').map(([, event]) => event);
+  assert.deepEqual(evidenceEvents.map(({ status }) => status), [
+    'confirmed', 'unmarked', 'eliminated', 'unmarked', 'confirmed', 'eliminated', 'confirmed', 'unmarked',
   ]);
+  assert.equal(evidenceEvents.length, 8);
+  assert.deepEqual(evidenceEvents.at(-1).evidenceStatuses, {
+    Ledger: 'unmarked', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
+    'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
+  });
+  assert.deepEqual(evidenceEvents[0].evidenceStatuses, {
+    Ledger: 'confirmed', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
+    'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
+  });
+
+  choose(1);
+  choose(2);
+  choose(2);
+  const selectionEvents = events.filter(([type]) => type === 'track').map(([, event]) => event);
+  assert.deepEqual(selectionEvents.map(({ selectedTrack }) => selectedTrack), [TRACKS[1], TRACKS[2], null]);
+  assert.ok(selectionEvents.every(({ evidenceStatuses }) => evidenceStatuses.Ledger === 'unmarked'));
 });
 
 test('opening the journal cleans up inspection immediately and only once', () => {

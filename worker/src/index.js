@@ -79,6 +79,7 @@ function validTimestamp(value) {
 function validEvidenceStatuses(value) {
   return hasExactKeys(value, EVIDENCE) && EVIDENCE.every((name) => STATUSES.has(value[name]));
 }
+function duration(value) { return Number.isInteger(value) && value >= 0 && value <= 31_536_000; }
 
 function validatePayload(payload) {
   if (!hasExactKeys(payload, ['sessionId', 'event', 'timestamp', 'data'])
@@ -93,32 +94,33 @@ function validatePayload(payload) {
   if (event === 'investigation_started') {
     return hasExactKeys(data, ['targetTrack']) && track(data.targetTrack) ? 'gameplay' : null;
   }
-  if (event === 'target_track_generated') {
-    return hasExactKeys(data, ['track']) && track(data.track) ? 'gameplay' : null;
+  if (event === 'investigation_restarted') {
+    return hasExactKeys(data, []) ? 'gameplay' : null;
   }
-  if (event === 'evidence_confirmed' || event === 'evidence_eliminated') {
-    const expectedStatus = event === 'evidence_confirmed' ? 'confirmed' : 'eliminated';
-    return hasExactKeys(data, ['clue', 'targetTrack', 'evidenceStatuses'])
-      && clue(data.clue) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
-      && data.evidenceStatuses[data.clue] === expectedStatus ? 'gameplay' : null;
+  if (event === 'investigation_ended') {
+    return hasExactKeys(data, ['targetTrack', 'durationSeconds'])
+      && track(data.targetTrack) && duration(data.durationSeconds) ? 'gameplay' : null;
   }
-  if (event === 'track_selected') {
+  if (event === 'evidence_updated') {
+    return hasExactKeys(data, ['clue', 'targetTrack', 'status', 'evidenceStatuses'])
+      && clue(data.clue) && track(data.targetTrack) && STATUSES.has(data.status)
+      && validEvidenceStatuses(data.evidenceStatuses) && data.evidenceStatuses[data.clue] === data.status
+      ? 'gameplay' : null;
+  }
+  if (event === 'track_selection_updated') {
     return hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses'])
-      && track(data.selectedTrack) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
+      && (data.selectedTrack === null || track(data.selectedTrack))
+      && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
       ? 'gameplay' : null;
   }
   if (event === 'investigation_completed') {
-    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack', 'evidenceStatuses'])
+    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack', 'evidenceStatuses', 'durationSeconds'])
       && ['correct', 'incorrect'].includes(data.result)
-      && track(data.selectedTrack) && track(data.targetTrack)
+      && (data.selectedTrack === null || track(data.selectedTrack)) && track(data.targetTrack)
       && validEvidenceStatuses(data.evidenceStatuses)
-      && (data.result === 'correct') === (data.selectedTrack === data.targetTrack) ? 'gameplay' : null;
-  }
-  if (event === 'answer_correct' || event === 'answer_incorrect') {
-    const valid = hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses'])
-      && track(data.selectedTrack) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses);
-    if (!valid) return null;
-    return (event === 'answer_correct') === (data.selectedTrack === data.targetTrack) ? 'gameplay' : null;
+      && duration(data.durationSeconds)
+      && (data.result === 'correct') === (data.selectedTrack !== null && data.selectedTrack === data.targetTrack)
+      ? 'gameplay' : null;
   }
   if (event === 'javascript_error' || event === 'unhandled_rejection' || event === 'runtime_failure') {
     return hasExactKeys(data, ['source', 'errorName'])
@@ -154,16 +156,27 @@ export function sessionAccentColor(sessionId) {
   return hslToRgb(hue, 0.58, 0.52).reduce((color, channel) => (color << 8) | channel, 0);
 }
 
-function evidenceFields(data, showSelected) {
+function evidenceFields(data, selectedTrack) {
   const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
-  const labels = EVIDENCE.map((name) => `${markers[data.evidenceStatuses[name]]} ${name}`).join('\n');
-  const selected = showSelected
-    ? [data.selectedTrack, '\u200b', '\u200b', '\u200b', '\u200b'].join('\n')
-    : EVIDENCE.map(() => '---').join('\n');
+  const labels = EVIDENCE.map((name) => {
+    const status = data.evidenceStatuses[name];
+    const label = status === 'confirmed' ? 'Confirmed' : status === 'eliminated' ? 'Crossed Off' : 'Unmarked';
+    const line = `${markers[status]} ${name} — ${label}`;
+    if (status === 'confirmed') return `\u001b[2;32m${line}\u001b[0m`;
+    if (status === 'eliminated') return `\u001b[2;31m${line}\u001b[0m`;
+    return line;
+  }).join('\n');
+  const selected = [selectedTrack ?? 'None', '\u200b', '\u200b', '\u200b', '\u200b'].join('\n');
   return [
-    { name: 'Evidence', value: labels, inline: true },
+    { name: 'Evidence', value: `\`\`\`ansi\n${labels}\n\`\`\``, inline: true },
     { name: 'Track Selected', value: selected, inline: true },
   ];
+}
+
+function formatDuration(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
 }
 
 export function discordEmbed(payload) {
@@ -177,30 +190,26 @@ export function discordEmbed(payload) {
     title = 'Investigation Started';
     fields.push({ name: 'Target Track', value: data.targetTrack });
   }
-  else if (event === 'target_track_generated') {
-    title = 'Target Track Generated';
-    fields.push({ name: 'Target Track', value: data.track });
-  } else if (event === 'evidence_confirmed' || event === 'evidence_eliminated') {
-    title = event === 'evidence_confirmed' ? 'Evidence Confirmed' : 'Evidence Eliminated';
+  else if (event === 'investigation_restarted') title = 'Investigation Restarted';
+  else if (event === 'investigation_ended') {
+    title = 'Investigation Ended';
     fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(...evidenceFields(data, false));
-  } else if (event === 'track_selected') {
-    title = 'Track Selected';
+    fields.push({ name: 'Duration', value: formatDuration(data.durationSeconds), inline: true });
+  } else if (event === 'evidence_updated') {
+    title = 'Evidence Updated';
     fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(...evidenceFields(data, true));
+    fields.push(...evidenceFields(data, '---'));
+  } else if (event === 'track_selection_updated') {
+    title = 'Track Selection Updated';
+    fields.push({ name: 'Target Track', value: data.targetTrack });
+    fields.push(...evidenceFields(data, data.selectedTrack));
   } else if (event === 'investigation_completed') {
     title = 'Investigation Completed';
     fields.push(
-      { name: 'Result', value: data.result === 'correct' ? '🟩 Correct' : '🟥 Incorrect' },
+      { name: 'Result', value: data.result === 'correct' ? ':white_check_mark: Correct' : ':x: Incorrect', inline: true },
+      { name: 'Duration', value: formatDuration(data.durationSeconds), inline: true },
       { name: 'Target Track', value: data.targetTrack },
-      ...evidenceFields(data, true),
-    );
-  } else if (event === 'answer_correct' || event === 'answer_incorrect') {
-    title = event === 'answer_correct' ? 'Answer Correct' : 'Answer Incorrect';
-    fields.push(
-      { name: 'Result', value: event === 'answer_correct' ? '🟩 Correct' : '🟥 Incorrect' },
-      { name: 'Target Track', value: data.targetTrack },
-      ...evidenceFields(data, true),
+      ...evidenceFields(data, data.selectedTrack),
     );
   }
 
@@ -216,11 +225,16 @@ export function discordEmbed(payload) {
     );
   }
 
+  // Discord footers do not render Markdown. Use a final inline field so the
+  // session ID is genuinely code-formatted; the native embed timestamp stays
+  // in Discord's bottom-right timestamp position.
+  fields.push({ name: 'Session ID', value: `\`${sessionId}\``, inline: true });
+
   return {
-    title: `${title} · \`${sessionId}\``,
+    title,
     color,
     timestamp,
-    ...(fields.length ? { fields } : {}),
+    fields,
   };
 }
 

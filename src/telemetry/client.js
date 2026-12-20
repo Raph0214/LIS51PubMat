@@ -110,9 +110,16 @@ export function createTelemetry({
   return { sessionId, emit, emitTechnical, open, close };
 }
 
-export function attachPageLifecycle(telemetry, windowTarget = globalThis.window) {
+export function attachPageLifecycle(telemetry, windowTarget = globalThis.window, onClose = null) {
   const open = () => telemetry.open();
-  const close = () => telemetry.close();
+  const close = (event) => {
+    if (!event?.persisted) {
+      try { onClose?.(); } catch {
+        // Investigation finalization is best effort during page dismissal.
+      }
+    }
+    telemetry.close();
+  };
   windowTarget?.addEventListener?.('pageshow', open);
   windowTarget?.addEventListener?.('pagehide', close);
   windowTarget?.addEventListener?.('beforeunload', close);

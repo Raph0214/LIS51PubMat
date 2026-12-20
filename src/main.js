@@ -25,12 +25,14 @@ import { createInvestigationSession } from './investigation/session.js';
 import { createNarrative } from './narrative/index.js';
 import { createMenus } from './menus/index.js';
 import { attachPageLifecycle, createTelemetry } from './telemetry/client.js';
+import { createInvestigationEvents } from './telemetry/investigationEvents.js';
 import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
 const telemetry = createTelemetry({ endpoint: import.meta.env.VITE_LOGGING_ENDPOINT });
-attachPageLifecycle(telemetry, window);
+const investigationEvents = createInvestigationEvents({ emit: telemetry.emit });
+attachPageLifecycle(telemetry, window, () => investigationEvents.end());
 const ERROR_NAMES = new Set([
   'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError', 'URIError', 'EvalError',
   'UnhandledRejection', 'WebGLInitializationError', 'AssetLoadingError', 'RuntimeError',
@@ -56,11 +58,6 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 let targetTrack = null;
-function logInvestigationStart() {
-  telemetry.emit('investigation_started', { targetTrack });
-  if (targetTrack) telemetry.emit('target_track_generated', { track: targetTrack });
-}
-
 const OPTIONAL_CONTEXT_CHANCE = 0.5;
 let renderer;
 try {
@@ -109,18 +106,20 @@ const narrative = createNarrative({
   },
   onBegin() {
     if (!officeReady) return false;
-    logInvestigationStart();
+    investigationEvents.start(targetTrack);
     actions.hidden = false;
     return true;
   },
   onRetry() {
+    investigationEvents.prepareRestart();
     if (!resetInvestigation()) return false;
-    logInvestigationStart();
+    investigationEvents.start(targetTrack);
     actions.hidden = false;
     return true;
   },
   onMenu() {
     journal.close();
+    investigationEvents.end();
     if (!resetInvestigation()) return;
     menus.mainMenu();
     actions.hidden = true;
@@ -134,19 +133,15 @@ const journal = createJournal({
   onOpen: () => interaction?.closeInspection(),
   onCompleted(result, evidenceStatuses) {
     actions.hidden = true;
-    const answer = { selectedTrack: session.selected, targetTrack, evidenceStatuses };
     const outcome = result === 'success' ? 'correct' : 'incorrect';
-    telemetry.emit('investigation_completed', { result: outcome, ...answer });
-    telemetry.emit(outcome === 'correct' ? 'answer_correct' : 'answer_incorrect', answer);
+    investigationEvents.complete({ result: outcome, selectedTrack: session.selected, evidenceStatuses });
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
   onEvidenceChange({ clue, status, evidenceStatuses }) {
-    telemetry.emit(status === 'confirmed' ? 'evidence_confirmed' : 'evidence_eliminated', {
-      clue, targetTrack, evidenceStatuses,
-    });
+    telemetry.emit('evidence_updated', { clue, targetTrack, status, evidenceStatuses });
   },
   onTrackSelected({ selectedTrack, evidenceStatuses }) {
-    telemetry.emit('track_selected', { selectedTrack, targetTrack, evidenceStatuses });
+    telemetry.emit('track_selection_updated', { selectedTrack, targetTrack, evidenceStatuses });
   },
 });
 const menus = createMenus({
@@ -157,8 +152,9 @@ const menus = createMenus({
     journal.close();
   },
   onRestart() {
+    investigationEvents.prepareRestart();
     if (!resetInvestigation()) return false;
-    logInvestigationStart();
+    investigationEvents.start(targetTrack);
     narrative.resumeInvestigation();
     return true;
   },

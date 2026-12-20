@@ -138,5 +138,5 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
 test('investigation is prepared on return to the menu, while Begin only opens play', () => {
   const main = read('src/main.js');
   assert.match(main, /onBegin\(\)\s*\{\s*if \(!officeReady\) return false/);
-  assert.match(main, /onMenu\(\)\s*\{\s*journal\.close\(\);\s*if \(!resetInvestigation\(\)\) return/);
+  assert.match(main, /onMenu\(\)\s*\{\s*journal\.close\(\);\s*investigationEvents\.end\(\);\s*if \(!resetInvestigation\(\)\) return/);
 });
