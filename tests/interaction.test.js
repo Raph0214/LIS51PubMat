@@ -220,8 +220,11 @@ test('inspection retains metallic materials, environment and office lights', () 
   assert.deepEqual(light.position.clone().sub(light.target.position).toArray(), sun.position.clone().sub(sun.target.position).toArray());
 });
 
-test('inspection overlay declares a backdrop blur', () => {
+test('inspection uses the shared scene treatment for blur and tint', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(css, /--scene-blur:\s*blur\(9px\)/);
-  assert.match(css, /#inspection-ui\s*\{[^}]*backdrop-filter:\s*var\(--scene-blur\)/);
+  assert.match(css, /#scene-treatment\s*\{[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*blur\(0px\)[^}]*transition:[^}]*backdrop-filter/);
+  assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\)\) #scene-treatment/);
+  assert.match(css, /body:has\(#narrative-ui\[open\]\) #scene-treatment/);
+  assert.match(css, /body:has\(#journal-ui\[open\]\) #scene-treatment/);
 });

@@ -60,30 +60,23 @@ test('dialogue waits for loading and credits return to the menu', () => {
   const narrative = createNarrative({ document: doc, canBegin: () => ready, onBegin: () => began++, onMenu: () => returned++ });
   narrative.play();
   const next = doc.querySelector('#narrative-next');
-  for (let i = 0; i < 9; i++) {
-    narrative.update(5);
-    next.emit('click');
-  }
+  for (let i = 0; i < 9; i++) next.emit('click');
   assert.equal(next.disabled, true);
   next.emit('click');
   assert.equal(began, 0);
   ready = true;
   narrative.refresh();
-  narrative.update(5);
   next.emit('click');
   assert.equal(began, 1);
   narrative.conclude();
-  for (let i = 0; i < 3; i++) {
-    narrative.update(5);
-    next.emit('click');
-  }
+  for (let i = 0; i < 3; i++) next.emit('click');
   assert.equal(doc.querySelector('#narrative-about').hidden, false);
   next.emit('click');
   assert.equal(returned, 1);
   assert.equal(narrative.phase, 'menu');
 });
 
-test('dialogue types text, Next reveals it immediately, and Skip still bypasses the sequence', () => {
+test('dialogue text fades in fully, Next advances, and Skip still bypasses the sequence', () => {
   const elements = new Map();
   const doc = {
     querySelector(selector) {
@@ -106,18 +99,94 @@ test('dialogue types text, Next reveals it immediately, and Skip still bypasses 
   const message = doc.querySelector('#narrative-message');
   const next = doc.querySelector('#narrative-next');
   narrative.play();
-  assert.equal(message.textContent, '');
-  narrative.update(0.25);
-  assert.ok(message.textContent.length > 0);
-  const typedSoFar = message.textContent;
+  assert.equal(message.textContent,
+    'When people hear Library and Information Science, they usually think of libraries and librarians.');
   next.emit('click');
   assert.equal(narrative.phase, 'introduction');
-  assert.notEqual(message.textContent, typedSoFar);
-  assert.ok(message.textContent.startsWith(typedSoFar));
-  assert.equal(message.textContent.length,
-    'When people hear Library and Information Science, they usually think of libraries and librarians.'.length);
+  assert.equal(message.textContent,
+    'But LIS goes beyond that. Information is everywhere, and it needs to be organized, managed, preserved, and made accessible in many different settings.');
   doc.querySelector('#narrative-skip').emit('click');
   assert.equal(narrative.phase, 'investigation');
+});
+
+test('Escape cannot dismiss dialogue or About and strand the narrative UI', () => {
+  const elements = new Map();
+  const doc = {
+    querySelector(selector) {
+      if (!elements.has(selector)) {
+        const listeners = new Map();
+        elements.set(selector, {
+          open: false, hidden: false, dataset: {},
+          addEventListener(name, handler) { listeners.set(name, handler); },
+          emit(name, event = {}) { listeners.get(name)?.(event); },
+          showModal() { this.open = true; },
+          close() { this.open = false; },
+          focus() {}, replaceChildren() {},
+        });
+      }
+      return elements.get(selector);
+    }, createElement() { return {}; },
+  };
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  const dialog = doc.querySelector('#narrative-ui');
+  narrative.play();
+  const escape = () => {
+    let prevented = false;
+    let stopped = false;
+    dialog.emit('keydown', {
+      key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() { stopped = true; },
+    });
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(dialog.open, true);
+  };
+  escape();
+  escape();
+  for (let i = 0; i < 10; i++) doc.querySelector('#narrative-next').emit('click');
+  assert.equal(narrative.phase, 'investigation');
+  narrative.conclude();
+  for (let i = 0; i < 3; i++) doc.querySelector('#narrative-next').emit('click');
+  assert.equal(narrative.phase, 'about');
+  assert.equal(dialog.open, true);
+  escape();
+  escape();
+});
+
+test('failure replaces the prior message and restarts its fade entrance', () => {
+  const elements = new Map();
+  const frames = [];
+  const classes = new Set();
+  const doc = {
+    defaultView: { matchMedia: () => ({ matches: false }), requestAnimationFrame(callback) { frames.push(callback); } },
+    querySelector(selector) {
+      if (!elements.has(selector)) {
+        const listeners = new Map();
+        elements.set(selector, {
+          open: false, hidden: false, dataset: {},
+          classList: {
+            add(name) { classes.add(name); },
+            remove(name) { classes.delete(name); },
+          },
+          addEventListener(name, handler) { listeners.set(name, handler); },
+          emit(name, event = {}) { listeners.get(name)?.(event); },
+          showModal() { this.open = true; },
+          close() { this.open = false; },
+          focus() {}, replaceChildren() {},
+        });
+      }
+      return elements.get(selector);
+    }, createElement() { return {}; },
+  };
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  narrative.play();
+  for (let i = 0; i < 10; i++) doc.querySelector('#narrative-next').emit('click');
+  assert.equal(narrative.phase, 'investigation');
+  narrative.fail();
+  assert.equal(doc.querySelector('#narrative-message').textContent,
+    'You were unable to identify the correct track. The evidence did not lead to the right conclusion.');
+  assert.ok(classes.has('message-entering'));
+  while (frames.length) frames.shift()();
+  assert.equal(classes.has('message-entering'), false);
 });
 
 test('skip starts a fresh investigation and skips the conclusion to About', () => {

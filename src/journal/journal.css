@@ -25,6 +25,7 @@
   transition-behavior: allow-discrete;
 }
 #journal-ui[open] { opacity: 1; transform: none; }
+#journal-ui::backdrop { background: transparent; }
 @starting-style {
   #journal-ui[open] { opacity: 0; transform: scale(0.99); }
 }

@@ -166,7 +166,6 @@ renderer.setAnimationLoop((time) => {
   if (!scenePrepared) return;
   interaction?.update(delta);
   cameraTransition.update(delta);
-  narrative.update(delta);
   try {
     const renderStart = profiling ? performance.now() : 0;
     effects.composer.render();

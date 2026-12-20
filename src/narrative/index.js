@@ -14,24 +14,26 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   const reducedMotion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ?? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let fullMessage = '';
-  let typedCharacters = 0;
-  let typingElapsed = 0;
+  let previousMessage = null;
   let lastPhase = null;
   let viewChange = 0;
+  let messageChange = 0;
   let loadFailed = false;
 
   function setMessage(text) {
-    if (text === fullMessage) return;
+    if (text === previousMessage) return;
+    previousMessage = text;
     fullMessage = text;
-    typedCharacters = reducedMotion ? fullMessage.length : 0;
-    typingElapsed = 0;
-    message.textContent = fullMessage.slice(0, typedCharacters);
-  }
-
-  function revealMessage() {
-    typedCharacters = fullMessage.length;
-    typingElapsed = 0;
     message.textContent = fullMessage;
+    if (message.classList) {
+      const transition = ++messageChange;
+      message.classList.add('message-entering');
+      const win = doc.defaultView ?? globalThis.window;
+      if (reducedMotion || !win?.requestAnimationFrame) message.classList.remove('message-entering');
+      else win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+        if (transition === messageChange) message.classList.remove('message-entering');
+      }));
+    }
   }
 
   function render() {
@@ -76,6 +78,19 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   }
 
   dialog.addEventListener('cancel', (event) => event.preventDefault());
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  const windowTarget = doc.defaultView ?? globalThis.window;
+  windowTarget?.addEventListener?.('keydown', (event) => {
+    if (!dialog.open || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation?.();
+    event.stopPropagation();
+  }, true);
   function begin() {
     if (!canBegin() || onBegin?.() === false) return false;
     sequence.skip();
@@ -84,10 +99,6 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   }
 
   next.addEventListener('click', () => {
-    if (typedCharacters < fullMessage.length) {
-      revealMessage();
-      return;
-    }
     if (sequence.phase === 'about' || sequence.phase === 'failure') {
       dialog.close();
       sequence.mainMenu();
@@ -133,15 +144,6 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     resumeInvestigation() { sequence.resume(); },
     refresh: render,
     failLoading() { loadFailed = true; render(); },
-    update(delta) {
-      if (typedCharacters >= fullMessage.length || !fullMessage) return;
-      typingElapsed += delta;
-      const visibleCharacters = Math.min(fullMessage.length, Math.floor(typingElapsed * 46));
-      if (visibleCharacters !== typedCharacters) {
-        typedCharacters = visibleCharacters;
-        message.textContent = fullMessage.slice(0, typedCharacters);
-      }
-    },
     get investigationActive() { return sequence.investigationActive; },
     get journalAvailable() { return sequence.journalAvailable; },
     get phase() { return sequence.phase; },

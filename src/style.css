@@ -12,9 +12,11 @@
   --objective-height: 6.25rem;
   --scene-blur: blur(9px);
   --scene-tint: rgb(29 32 29 / 44%);
+  --scene-soft-blur: 9px;
   --scene-vignette: radial-gradient(ellipse at 0% 0%, #10110d80, transparent 34%),
     radial-gradient(ellipse at center, transparent 54%, #14151038 100%);
   --ui-transition-duration: 180ms;
+  --text-transition-duration: 140ms;
   font-family: var(--sans);
 }
 
@@ -32,6 +34,23 @@ button:focus-visible { outline: 2px solid #999d78; outline-offset: 3px; }
 #journal-ui:focus, #narrative-ui:focus, #pause-menu:focus { outline: none; }
 #office { position: fixed; inset: 0; display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 body:not(.scene-ready) #office { visibility: hidden; }
+#scene-treatment {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background-color: transparent;
+  background-image: var(--scene-vignette);
+  backdrop-filter: blur(0px);
+  transition: background-color 220ms ease, backdrop-filter 220ms ease;
+}
+body:has(#narrative-ui[open]) #scene-treatment,
+body:has(#journal-ui[open]) #scene-treatment,
+body:has(#pause-menu:not([hidden])) #scene-treatment,
+body:has(#inspection-ui:not([hidden])) #scene-treatment {
+  background-color: var(--scene-tint);
+  backdrop-filter: blur(var(--scene-soft-blur));
+}
 #status { position: fixed; z-index: 10; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.8rem; padding: 1.5rem; background: #202120; color: var(--paper); font: 1rem/1.4 var(--serif); text-align: center; }
 #status::before { content: ''; width: 1.2rem; height: 1.2rem; border: 1px solid #77786a; border-top-color: var(--paper); border-radius: 50%; }
 
@@ -46,7 +65,7 @@ body:not(.scene-ready) #office { visibility: hidden; }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: var(--scene-vignette);
+  background-image: none;
   pointer-events: none;
 }
 body:has(#inspection-ui:not([hidden])) #office-actions::before,
@@ -116,17 +135,7 @@ body:has(#pause-menu:not([hidden])) #investigation-objective { visibility: hidde
 }
 #journal-open span { color: var(--muted); margin-left: 0.3rem; }
 #journal-open kbd, #close-inspection kbd { color: var(--muted); margin-left: 0.3rem; }
-body:has(#journal-ui[open]) #office { filter: var(--scene-blur); }
 body:has(#journal-ui[open]) #office-actions { z-index: 6; }
-body:has(#journal-ui[open])::after {
-  content: '';
-  position: fixed;
-  z-index: 4;
-  inset: 0;
-  background-color: var(--scene-tint);
-  background-image: var(--scene-vignette);
-  pointer-events: none;
-}
 
 @media (pointer: fine) {
   html, body, canvas, button, a {
@@ -154,9 +163,7 @@ body:has(#journal-ui[open])::after {
   position: fixed;
   inset: 0;
   z-index: 3;
-  background-color: var(--scene-tint);
-  background-image: var(--scene-vignette);
-  backdrop-filter: var(--scene-blur);
+  background: transparent;
   pointer-events: none;
 }
 .inspection-view {
@@ -212,5 +219,6 @@ body:has(#inspection-ui:not([hidden])) #office-actions { z-index: 4; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --ui-transition-duration: 1ms; }
+  :root { --text-transition-duration: 1ms; }
   button { transition-duration: 1ms; }
 }

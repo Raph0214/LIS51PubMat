@@ -137,27 +137,45 @@ try {
     };
     const settle = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     const vignette = await style(':root', '--scene-vignette');
-    const activeEdges = await style('#office-actions', 'backgroundImage', '::before');
+    const activeEdges = await style('#scene-treatment', 'backgroundImage');
     assert.ok(vignette.includes('radial-gradient'));
     assert.ok(activeEdges.includes('radial-gradient'));
 
+    await click('#about-game');
+    await wait("document.querySelector('#narrative-ui').open && document.querySelector('#narrative-ui').dataset.view === 'about'");
+    await key('Escape', 'Escape', 27);
+    await key('Escape', 'Escape', 27);
+    assert.equal(await evaluate("document.querySelector('#narrative-ui').open && document.querySelector('#narrative-ui').dataset.view === 'about'"), true);
+    await click('#narrative-next');
+    await wait("!document.querySelector('#narrative-ui').open && !document.querySelector('#main-menu').hidden");
+
     await click('#play-game');
     await wait("document.querySelector('#narrative-ui').open");
+    await key('Escape', 'Escape', 27);
+    await key('Escape', 'Escape', 27);
     assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
-    assert.equal(await style('#narrative-ui', 'backgroundImage', '::backdrop'), activeEdges);
+    await wait("getComputedStyle(document.querySelector('#scene-treatment')).backdropFilter === 'blur(9px)'");
+    assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
+    assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
+    assert.equal(await style('#scene-treatment', 'backdropFilter'), 'blur(9px)');
     await screenshot('focused-dialogue');
+    for (let i = 0; i < 4; i++) await click('#narrative-next');
+    assert.equal(await evaluate("!document.querySelector('#narrative-tracks').hidden"), true);
+    await click('#narrative-next');
+    assert.equal(await evaluate("document.querySelector('#narrative-ui').dataset.view"), 'instructions');
     await click('#narrative-skip');
-    assert.equal(await style('#office-actions', 'backgroundImage', '::before'), activeEdges);
+    assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
 
     const journalButton = await rect('#journal-open');
     const hamburger = await rect('#pause-open');
     await click('#journal-open');
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
+    await wait("getComputedStyle(document.querySelector('#scene-treatment')).backdropFilter === 'blur(9px)'");
     assert.deepEqual(await rect('#journal-open'), journalButton);
     assert.deepEqual(await rect('#pause-open'), hamburger);
     assert.equal(await style('#pause-open', 'visibility'), 'visible');
-    assert.equal(await style('body', 'backgroundImage', '::after'), activeEdges);
-    assert.equal(await style('#office', 'filter'), 'blur(9px)');
+    assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
+    assert.equal(await style('#scene-treatment', 'backdropFilter'), 'blur(9px)');
     const beforeJournalDrag = await evaluate('officeProfile.snapshot().camera');
     await key('e', 'KeyE', 69);
     await evaluate(`(() => {
@@ -184,12 +202,15 @@ try {
     await mouse('mousePressed', targetX, targetY, { button: 'left', clickCount: 1 });
     await mouse('mouseReleased', targetX, targetY, { button: 'left', clickCount: 1 });
     await wait('officeProfile.snapshot().inspecting');
-    assert.equal(await style('#inspection-ui', 'backgroundImage'), activeEdges);
+    await wait("getComputedStyle(document.querySelector('#scene-treatment')).backdropFilter === 'blur(9px)'");
+    assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
     await screenshot('focused-inspection');
     await clickAt('#pause-open');
+    await wait('!officeProfile.snapshot().inspecting');
     assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
     assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
-    assert.equal(await style('#pause-menu', 'backgroundImage'), activeEdges);
+    await wait("getComputedStyle(document.querySelector('#scene-treatment')).backdropFilter === 'blur(9px)'");
+    assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
     await screenshot('focused-pause');
     await key('Escape', 'Escape', 27);
     assert.equal(await evaluate('officeProfile.snapshot().paused'), false);
@@ -221,7 +242,7 @@ try {
       assert.deepEqual(mobileButton, mobileJournalButton);
       assert.deepEqual(await rect('#pause-open'), mobileHamburger);
       assert.equal(await style('#pause-open', 'visibility'), 'visible');
-      assert.equal(await style('body', 'backgroundImage', '::after'), activeEdges);
+      assert.equal(await style('#scene-treatment', 'backgroundImage'), activeEdges);
       if (mobileWidth === 390) await screenshot('focused-journal-mobile');
       await clickAt('#pause-open');
       assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
@@ -313,17 +334,14 @@ try {
         && journalToggle.y < lastTrack.bottom && journalToggle.bottom > lastTrack.y),
       'Journal toggle overlaps the last visible track entry.');
       assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
-      assert.equal(await style('#office', 'filter'), 'blur(9px)');
+      assert.equal(await style('#scene-treatment', 'backdropFilter'), 'blur(9px)');
       if (width === 1280 || width === 390) await screenshot('journal-' + width + 'x' + height);
     }
     console.log('Journal responsive geometry verified');
-    assert.equal(await style('#narrative-ui', 'backdropFilter'), 'none');
-    assert.equal(await style('#pause-menu', 'backdropFilter'), 'blur(9px)');
-    assert.equal(await style('#inspection-ui', 'backdropFilter'), 'blur(9px)');
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('#narrative-ui'), '::backdrop').backdropFilter"), 'blur(9px)');
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('#narrative-ui'), '::backdrop').backgroundColor"),
-      await style('#inspection-ui', 'backgroundColor'));
-    assert.equal(await style('#pause-menu', 'backgroundColor'), await style('#inspection-ui', 'backgroundColor'));
+    assert.equal(await style('#scene-treatment', 'backdropFilter'), 'blur(9px)');
+    assert.equal(await style('#narrative-ui', 'background'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await style('#pause-menu', 'background'), 'rgba(0, 0, 0, 0)');
+    assert.equal(await style('#inspection-ui', 'background'), 'rgba(0, 0, 0, 0)');
     await click('[data-status="confirmed"]');
     const green = await style('.evidence-entry[data-mark="confirmed"] .evidence-mark', 'color');
     assert.equal(await style('.track-entry[data-supported="true"] .track-state', 'color'), green);
@@ -358,7 +376,7 @@ try {
         assert.ok(hint.bottom <= journalButton.y && hint.x >= 0 && hint.right <= width);
         assert.equal(await style('#scene-cursor', 'display'), 'none');
       }
-      assert.equal(await style('#inspection-ui', 'backdropFilter'), 'blur(9px)');
+      assert.equal(await style('#scene-treatment', 'backdropFilter'), 'blur(9px)');
       if (width === 1280 || width === 390) await screenshot('inspection-' + width + 'x' + height);
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
