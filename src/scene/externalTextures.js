@@ -1,9 +1,15 @@
 import * as THREE from 'three';
 
-// This export contains 1×1 embedded images alongside external texture URIs.
-// Prefer the supplied files when a URI is present.
+// Resolve the exported external image URIs to the project texture files.
 export function externalTextures(assetUrl) {
-  return (parser) => ({
+  return (parser) => createExternalTexturePlugin(parser, assetUrl);
+}
+
+export function createExternalTexturePlugin(parser, assetUrl, loadImage = (url, manager) => (
+  new THREE.TextureLoader(manager).loadAsync(url)
+)) {
+  const texturesBySourceAndSampler = new Map();
+  return {
     name: 'ExternalOfficeTextures',
     loadTexture(index) {
       const definition = parser.json.textures[index];
@@ -11,7 +17,10 @@ export function externalTextures(assetUrl) {
       if (!image?.uri) return null;
 
       const url = new URL(image.uri, new URL(assetUrl, window.location.href)).href;
-      return new THREE.TextureLoader(parser.options.manager).loadAsync(url).then((texture) => {
+      const cacheKey = JSON.stringify([url, definition.sampler ?? null]);
+      if (texturesBySourceAndSampler.has(cacheKey)) return texturesBySourceAndSampler.get(cacheKey);
+
+      const texturePromise = loadImage(url, parser.options.manager).then((texture) => {
         const sampler = parser.json.samplers?.[definition.sampler] ?? {};
         const filters = {
           9728: THREE.NearestFilter,
@@ -34,6 +43,8 @@ export function externalTextures(assetUrl) {
         parser.associations.set(texture, { textures: index });
         return texture;
       });
+      texturesBySourceAndSampler.set(cacheKey, texturePromise);
+      return texturePromise;
     },
-  });
+  };
 }
