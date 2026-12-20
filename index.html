@@ -36,10 +36,12 @@
       <p>Examine the objects around the office, gather clues, and determine which LIS track they point to.</p>
     </aside>
     <section id="inspection-ui" hidden role="dialog" aria-labelledby="inspection-title">
-      <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
-      <div id="inspection-heading">
-        <h1 id="inspection-title"></h1>
-        <p id="inspection-message" hidden></p>
+      <div class="inspection-view">
+        <canvas id="inspection-canvas" aria-label="Interactive object view"></canvas>
+        <div id="inspection-heading">
+          <h1 id="inspection-title"></h1>
+          <p id="inspection-message" hidden></p>
+        </div>
       </div>
       <button id="close-inspection" type="button">Close <kbd>Esc</kbd></button>
       <p class="inspection-touch-hint">Drag to rotate | Pinch to zoom</p>

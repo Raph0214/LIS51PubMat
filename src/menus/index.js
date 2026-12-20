@@ -7,6 +7,58 @@ export function createMenus({ document: doc = document, window: win = window, ca
   let screen = 'menu';
   let detail = null;
   let startGame;
+  const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const transitions = new WeakMap();
+
+  function show(element) {
+    const state = transitions.get(element) ?? { token: 0, timer: null, listener: null };
+    state.token++;
+    if (state.timer) win.clearTimeout(state.timer);
+    if (state.listener) element.removeEventListener('transitionend', state.listener);
+    transitions.set(element, state);
+    element.hidden = false;
+    element.inert = false;
+    if (element.dataset) element.dataset.transition = 'entering';
+    if (reducedMotion || !win.requestAnimationFrame) {
+      if (element.dataset) element.dataset.transition = 'visible';
+      return;
+    }
+    const token = state.token;
+    win.requestAnimationFrame(() => {
+      if (state.token === token && element.dataset) element.dataset.transition = 'visible';
+    });
+  }
+
+  function hide(element) {
+    if (element.hidden) return;
+    const state = transitions.get(element) ?? { token: 0, timer: null, listener: null };
+    state.token++;
+    if (state.timer) win.clearTimeout(state.timer);
+    if (state.listener) element.removeEventListener('transitionend', state.listener);
+    transitions.set(element, state);
+    element.inert = true;
+    if (reducedMotion || !win.requestAnimationFrame) {
+      element.hidden = true;
+      if (element.dataset) delete element.dataset.transition;
+      return;
+    }
+    if (element.dataset) element.dataset.transition = 'leaving';
+    const token = state.token;
+    const finish = () => {
+      if (state.token !== token) return;
+      element.removeEventListener('transitionend', state.listener);
+      win.clearTimeout(state.timer);
+      state.listener = null;
+      state.timer = null;
+      element.hidden = true;
+      if (element.dataset) delete element.dataset.transition;
+    };
+    state.listener = (event) => {
+      if (event.target === element && event.propertyName === 'opacity') finish();
+    };
+    element.addEventListener('transitionend', state.listener);
+    state.timer = win.setTimeout(finish, 260);
+  }
 
   function renderPause() {
     options.hidden = Boolean(detail);
@@ -22,7 +74,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
   function resume() {
     screen = 'game';
     detail = null;
-    pause.hidden = true;
+    hide(pause);
     doc.querySelector('#office-actions').inert = false;
     doc.querySelector('#office').inert = false;
     doc.querySelector('#office')?.focus();
@@ -32,7 +84,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
     onPause?.();
     screen = 'pause';
     detail = null;
-    pause.hidden = false;
+    show(pause);
     doc.querySelector('#office-actions').inert = true;
     doc.querySelector('#office').inert = true;
     renderPause();
@@ -51,7 +103,7 @@ export function createMenus({ document: doc = document, window: win = window, ca
     }
   }
   play.addEventListener('click', () => startGame?.());
-  doc.querySelector('#about-game').addEventListener('click', () => { main.hidden = true; onAbout?.(); });
+  doc.querySelector('#about-game').addEventListener('click', () => { hide(main); onAbout?.(); });
   doc.querySelector('#pause-open').addEventListener('click', openPause);
   pause.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
@@ -68,12 +120,12 @@ export function createMenus({ document: doc = document, window: win = window, ca
     mainMenu() {
       screen = 'menu';
       detail = null;
-      pause.hidden = true;
+      hide(pause);
       doc.querySelector('#office-actions').inert = false;
       doc.querySelector('#office').inert = false;
-      main.hidden = false;
+      show(main);
     },
-    game() { screen = 'game'; main.hidden = true; pause.hidden = true; },
+    game() { screen = 'game'; hide(main); hide(pause); },
     get isPaused() { return screen === 'pause'; },
     get isMenu() { return screen === 'menu'; },
   };

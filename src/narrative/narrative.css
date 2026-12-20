@@ -12,11 +12,20 @@
   background: transparent;
   color: var(--paper);
   text-align: center;
+  opacity: 0;
+  transform: scale(0.99);
+  transition: opacity var(--ui-transition-duration) ease,
+    transform var(--ui-transition-duration) ease,
+    display var(--ui-transition-duration) allow-discrete;
+  transition-behavior: allow-discrete;
 }
+#narrative-ui[open] { opacity: 1; transform: none; }
+@starting-style {
+  #narrative-ui[open] { opacity: 0; transform: scale(0.99); }
+}
+#narrative-ui::backdrop { background-color: var(--scene-tint); background-image: var(--scene-vignette); backdrop-filter: var(--scene-blur); }
 #narrative-ui::backdrop {
-  background-color: var(--scene-tint);
-  background-image: var(--scene-vignette);
-  backdrop-filter: var(--scene-blur);
+  transition: none;
 }
 .narrative-content {
   position: absolute;
@@ -28,7 +37,9 @@
   grid-template-rows: min(17rem, 48dvh) auto;
   justify-items: center;
   align-items: center;
+  transition: opacity var(--ui-transition-duration) ease;
 }
+#narrative-ui.is-changing .narrative-content { opacity: 0; }
 #narrative-message, #narrative-tracks {
   grid-area: 1 / 1;
   margin: 0;

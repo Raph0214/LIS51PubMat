@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { createCameraLook } from '../src/interaction/cameraLook.js';
+import { createCameraTransition } from '../src/scene/cameraTransition.js';
 import { createInspectionScene } from '../src/interaction/inspection.js';
 import { createPointerHints } from '../src/interaction/pointerHints.js';
 import { registerEnvironmentSource } from '../src/scene/environment.js';
@@ -18,6 +19,43 @@ test('camera reset restores the original rotation after dragging', () => {
   assert.ok(!camera.quaternion.equals(initial));
   look.reset();
   assert.ok(camera.quaternion.angleTo(initial) < 1e-7);
+});
+
+test('Play camera transition eases from the menu view and always reaches the game pose', () => {
+  const camera = new THREE.PerspectiveCamera(90, 16 / 9);
+  camera.position.set(0, 1.5, 0.5);
+  camera.lookAt(0, 1.5, -1);
+  const gamePosition = camera.position.clone();
+  const gameRotation = camera.quaternion.clone();
+  const menu = new THREE.PerspectiveCamera(100, 16 / 9);
+  menu.position.set(0, 1.65, 1.35);
+  menu.lookAt(0, 1.5, -1.2);
+  const transition = createCameraTransition(camera);
+
+  for (let replay = 0; replay < 3; replay++) {
+    transition.start(menu);
+    assert.deepEqual(camera.position.toArray(), menu.position.toArray());
+    assert.ok(camera.quaternion.angleTo(menu.quaternion) < 1e-7);
+    transition.update(0.1);
+    assert.notDeepEqual(camera.position.toArray(), menu.position.toArray());
+    assert.ok(camera.position.distanceTo(gamePosition) > 0);
+    for (let i = 0; i < 30; i++) transition.update(0.05);
+    assert.deepEqual(camera.position.toArray(), gamePosition.toArray());
+    assert.ok(camera.quaternion.angleTo(gameRotation) < 1e-7);
+    assert.equal(camera.fov, 90);
+  }
+});
+
+test('reduced-motion Play camera transition finishes immediately', () => {
+  const camera = new THREE.PerspectiveCamera(90, 1);
+  camera.position.set(0, 1, 1);
+  const target = camera.position.clone();
+  const menu = new THREE.PerspectiveCamera(100, 1);
+  menu.position.set(0, 2, 2);
+  const transition = createCameraTransition(camera, { reducedMotion: true });
+  transition.start(menu);
+  assert.deepEqual(camera.position.toArray(), target.toArray());
+  assert.equal(transition.isActive, false);
 });
 
 test('inspection uses the template pose and CPU backed sky instead of the office GPU probe', () => {

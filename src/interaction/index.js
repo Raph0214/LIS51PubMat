@@ -45,7 +45,7 @@ export function createInteraction({
     look.setEnabled(false);
     inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
     inspectionClosing = false;
-    overlay.style.opacity = '0';
+    inspection.setActive?.(true);
     title.textContent = selected.label;
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
@@ -58,7 +58,6 @@ export function createInteraction({
     inspection = null;
     inspectionClosing = false;
     overlay.hidden = true;
-    overlay.style.opacity = '';
     look.setEnabled(true);
     targetDirty = true;
     canvas.focus();
@@ -160,7 +159,6 @@ export function createInteraction({
       effects.update?.(delta);
       if (inspection) {
         const finished = inspection.render(delta);
-        overlay.style.opacity = String(inspection.opacity ?? (inspectionClosing ? 0 : 1));
         if (inspectionClosing && finished !== false) finishClose();
         return;
       }

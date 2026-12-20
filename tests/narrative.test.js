@@ -60,20 +60,64 @@ test('dialogue waits for loading and credits return to the menu', () => {
   const narrative = createNarrative({ document: doc, canBegin: () => ready, onBegin: () => began++, onMenu: () => returned++ });
   narrative.play();
   const next = doc.querySelector('#narrative-next');
-  for (let i = 0; i < 9; i++) next.emit('click');
+  for (let i = 0; i < 9; i++) {
+    narrative.update(5);
+    next.emit('click');
+  }
   assert.equal(next.disabled, true);
   next.emit('click');
   assert.equal(began, 0);
   ready = true;
   narrative.refresh();
+  narrative.update(5);
   next.emit('click');
   assert.equal(began, 1);
   narrative.conclude();
-  for (let i = 0; i < 3; i++) next.emit('click');
+  for (let i = 0; i < 3; i++) {
+    narrative.update(5);
+    next.emit('click');
+  }
   assert.equal(doc.querySelector('#narrative-about').hidden, false);
   next.emit('click');
   assert.equal(returned, 1);
   assert.equal(narrative.phase, 'menu');
+});
+
+test('dialogue types text, Next reveals it immediately, and Skip still bypasses the sequence', () => {
+  const elements = new Map();
+  const doc = {
+    querySelector(selector) {
+      if (!elements.has(selector)) {
+        const listeners = new Map();
+        elements.set(selector, {
+          open: false, hidden: false, dataset: {},
+          addEventListener(name, handler) { listeners.set(name, handler); },
+          emit(name) { listeners.get(name)?.(); },
+          showModal() { this.open = true; },
+          close() { this.open = false; },
+          focus() {},
+        });
+      }
+      return elements.get(selector);
+    },
+    createElement() { return {}; },
+  };
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  const message = doc.querySelector('#narrative-message');
+  const next = doc.querySelector('#narrative-next');
+  narrative.play();
+  assert.equal(message.textContent, '');
+  narrative.update(0.25);
+  assert.ok(message.textContent.length > 0);
+  const typedSoFar = message.textContent;
+  next.emit('click');
+  assert.equal(narrative.phase, 'introduction');
+  assert.notEqual(message.textContent, typedSoFar);
+  assert.ok(message.textContent.startsWith(typedSoFar));
+  assert.equal(message.textContent.length,
+    'When people hear Library and Information Science, they usually think of libraries and librarians.'.length);
+  doc.querySelector('#narrative-skip').emit('click');
+  assert.equal(narrative.phase, 'investigation');
 });
 
 test('skip starts a fresh investigation and skips the conclusion to About', () => {

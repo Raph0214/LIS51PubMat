@@ -2,6 +2,17 @@
   position: fixed;
   inset: 0;
   z-index: 5;
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--ui-transition-duration) ease, transform var(--ui-transition-duration) ease;
+}
+#main-menu[data-transition="entering"], #pause-menu[data-transition="entering"] {
+  opacity: 0;
+  transform: translateY(5px);
+}
+#main-menu[data-transition="leaving"], #pause-menu[data-transition="leaving"] {
+  opacity: 0;
+  transform: translateY(-5px);
 }
 #main-menu {
   pointer-events: none;

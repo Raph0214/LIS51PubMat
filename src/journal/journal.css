@@ -17,6 +17,16 @@
   color: #292923;
   box-shadow: 0 12px 35px #0007;
   font-family: var(--sans);
+  opacity: 0;
+  transform: scale(0.99);
+  transition: opacity var(--ui-transition-duration) ease,
+    transform var(--ui-transition-duration) ease,
+    display var(--ui-transition-duration) allow-discrete;
+  transition-behavior: allow-discrete;
+}
+#journal-ui[open] { opacity: 1; transform: none; }
+@starting-style {
+  #journal-ui[open] { opacity: 0; transform: scale(0.99); }
 }
 .journal-book { position: relative; display: flex; flex-direction: column; height: 100%; }
 .journal-heading {

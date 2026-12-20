@@ -12,6 +12,7 @@ import { externalTextures } from './scene/externalTextures.js';
 import { configureLighting, configureShadows } from './scene/lighting.js';
 import { restoreMaterialMaps } from './scene/materials.js';
 import { createPostProcessing } from './scene/postprocessing.js';
+import { createCameraTransition } from './scene/cameraTransition.js';
 import { captureRoomProbe } from './scene/reflections.js';
 import { createInteraction } from './interaction/index.js';
 import { inspectionRenderStats } from './interaction/inspection.js';
@@ -46,6 +47,9 @@ camera.lookAt(0, 1.5, -1);
 const menuCamera = new THREE.PerspectiveCamera(100, 1, 0.05, 100);
 menuCamera.position.set(0, 1.65, 1.35);
 menuCamera.lookAt(0, 1.5, -1.2);
+const cameraTransition = createCameraTransition(camera, {
+  reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+});
 
 const lightingReady = configureLighting(renderer, scene, `${import.meta.env.BASE_URL}assets/`);
 const effects = createPostProcessing(renderer, scene, camera);
@@ -63,6 +67,7 @@ const narrative = createNarrative({
     interaction?.reset();
     menus.game();
     effects.setView(scene, camera);
+    return cameraTransition.start(menuCamera);
   },
   onBegin() {
     if (!resetInvestigation()) return false;
@@ -141,7 +146,9 @@ if (profiling) {
       return {
         phase: narrative.phase, paused: menus.isPaused, inspecting: interaction?.isInspecting ?? false,
         nodes, sceneGeometries: geometries.size, memory: { ...renderer.info.memory }, render: { ...renderer.info.render },
-        inspection: inspectionRenderStats(), camera: camera.quaternion.toArray(), renderTime,
+        inspection: inspectionRenderStats(), camera: camera.quaternion.toArray(),
+        cameraPosition: camera.position.toArray(), cameraFov: camera.fov,
+        cameraTransition: cameraTransition.isActive, cameraTransitionProgress: cameraTransition.progress, renderTime,
         frameMedian: sorted[Math.floor(sorted.length / 2)] ?? null,
         frameP95: sorted[Math.floor(sorted.length * 0.95)] ?? null,
       };
@@ -154,10 +161,12 @@ renderer.setAnimationLoop((time) => {
     if (frameTimes.length > 180) frameTimes.shift();
     renderer.info.reset();
   }
-  const delta = Math.min((time - previousTime) / 1000, 0.05);
+  const delta = Math.max((time - previousTime) / 1000, 0);
   previousTime = time;
   if (!scenePrepared) return;
   interaction?.update(delta);
+  cameraTransition.update(delta);
+  narrative.update(delta);
   try {
     const renderStart = profiling ? performance.now() : 0;
     effects.composer.render();

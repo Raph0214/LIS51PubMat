@@ -101,14 +101,20 @@ export function createInspection(object, canvas, office, aspect) {
   controls.maxDistance = Math.max(fit * 4, 1);
   const inspectionDistance = camera.position.length();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let active = true;
+  const view = canvas.parentElement;
+  let active = false;
   let opacity = reducedMotion ? 1 : 0;
+  let exitDistance = inspectionDistance * 1.16;
   if (!reducedMotion) camera.position.multiplyScalar(1.16);
   controls.update();
   return {
     scene, camera,
-    setActive(value) { active = value; },
-    get opacity() { return opacity; },
+    setActive(value) {
+      if (value && !active) exitDistance = inspectionDistance;
+      else if (!value && active) exitDistance = camera.position.length() * 1.16;
+      active = value;
+      view.classList.toggle('is-visible', value);
+    },
     resize(newAspect) {
       camera.aspect = newAspect;
       camera.updateProjectionMatrix();
@@ -117,13 +123,16 @@ export function createInspection(object, canvas, office, aspect) {
     },
     render(delta = 0) {
       if (!reducedMotion) {
-        const amount = 1 - Math.exp(-24 * Math.min(delta, 0.05));
+        const amount = 1 - Math.exp(-24 * Math.max(delta, 0));
         const next = active ? opacity + (1 - opacity) * amount : opacity * (1 - amount);
         opacity = Math.abs(next - (active ? 1 : 0)) < 0.005 ? (active ? 1 : 0) : next;
-        const destination = inspectionDistance * (active ? 1 : 1.16);
-        const currentDistance = camera.position.length();
-        const nextDistance = currentDistance + (destination - currentDistance) * amount;
-        if (currentDistance > 0) camera.position.multiplyScalar(nextDistance / currentDistance);
+        const transitioning = active ? opacity < 1 : opacity > 0;
+        if (transitioning) {
+          const destination = active ? inspectionDistance : exitDistance;
+          const currentDistance = camera.position.length();
+          const nextDistance = currentDistance + (destination - currentDistance) * amount;
+          if (currentDistance > 0) camera.position.multiplyScalar(nextDistance / currentDistance);
+        }
       } else if (!active) {
         opacity = 0;
       }
@@ -133,6 +142,7 @@ export function createInspection(object, canvas, office, aspect) {
     },
     dispose() {
       controls.dispose();
+      view.classList.remove('is-visible');
       // Release references held by the reused composer and renderer.
       viewerPass.scene = emptyScene;
       viewerPass.camera = emptyCamera;

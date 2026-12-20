@@ -142,6 +142,7 @@ try {
     assert.ok(activeEdges.includes('radial-gradient'));
 
     await click('#play-game');
+    await wait("document.querySelector('#narrative-ui').open");
     assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
     assert.equal(await style('#narrative-ui', 'backgroundImage', '::backdrop'), activeEdges);
     await screenshot('focused-dialogue');
@@ -170,7 +171,7 @@ try {
     assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
     assert.deepEqual(await evaluate('officeProfile.snapshot().camera'), beforeJournalDrag);
     await screenshot('focused-journal');
-    await clickAt('#journal-open');
+    await key('j', 'KeyJ', 74);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
     assert.deepEqual(await rect('#journal-open'), journalButton);
 
@@ -287,6 +288,7 @@ try {
     await click('[data-action="menu"]');
     await click('[data-action="confirm"]');
     await click('#play-game');
+    await wait("document.querySelector('#narrative-ui').open");
     assert.deepEqual(await evaluate('officeProfile.snapshot().camera'), initial);
     assert.equal(await evaluate("document.querySelector('#narrative-ui').open"), true);
     await click('#narrative-skip');
@@ -304,7 +306,8 @@ try {
         'Journal is not centered in the unobstructed vertical area.');
       assert.ok(notebook.height > 160 && notebook.x >= 0 && notebook.right <= width);
       const journalToggle = await rect('#journal-open');
-      assert.ok(journalToggle.x >= notebook.x + notebook.width / 2, 'Open journal toggle should sit on the empty right page edge.');
+      assert.ok(Math.abs(journalToggle.x + journalToggle.width / 2 - width / 2) < 1,
+        'Journal toggle should stay centered on the viewport.');
       const lastTrack = await rect('#journal-tracks .track-entry:last-child');
       assert.ok(!(journalToggle.x < lastTrack.right && journalToggle.right > lastTrack.x
         && journalToggle.y < lastTrack.bottom && journalToggle.bottom > lastTrack.y),
@@ -327,7 +330,7 @@ try {
     await click('[data-status="eliminated"]');
     const red = await style('.evidence-entry[data-mark="eliminated"] .evidence-mark', 'color');
     assert.equal(await style('.track-entry[data-track-status="eliminated"] .track-state', 'color'), red);
-    await clickAt('#journal-open');
+    await key('j', 'KeyJ', 74);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), false);
     await key('j', 'KeyJ', 74);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
@@ -365,6 +368,7 @@ try {
     assert.deepEqual(await rect('#investigation-objective'), desktopObjective);
     assert.ok((await rect('#close-inspection')).x > w / 2);
     await clickAt('#journal-open');
+    await wait('!officeProfile.snapshot().inspecting');
     assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
     assert.equal(await evaluate("document.querySelector('#journal-ui').open"), true);
     const mobileObjective = await rect('#investigation-objective');
@@ -381,6 +385,7 @@ try {
     await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
     await wait('officeProfile.snapshot().inspecting');
     await clickAt('#pause-open');
+    await wait('!officeProfile.snapshot().inspecting');
     assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
     assert.equal(await evaluate('officeProfile.snapshot().paused'), true);
     await click('[data-action="resume"]');
@@ -398,7 +403,22 @@ try {
   if (!measureOnly) await screenshot('01-menu');
   await sample('menu');
   await click('#play-game');
+  await wait('officeProfile.snapshot().cameraTransition');
+  await wait('officeProfile.snapshot().cameraTransitionProgress > 0.05', 15000);
+  const duringPlayTransition = await evaluate('officeProfile.snapshot().cameraPosition');
+  assert.notDeepEqual(duringPlayTransition, [0, 1.65, 1.35], 'the Play camera should interpolate from the menu view');
+  await wait('!officeProfile.snapshot().cameraTransition');
+  assert.deepEqual(await evaluate('officeProfile.snapshot().cameraPosition'), [0, 1.5, 0.5]);
+  assert.equal(await evaluate('officeProfile.snapshot().cameraFov'), 90);
   await wait("document.querySelector('#narrative-ui').open");
+  const firstDialogue = "When people hear Library and Information Science, they usually think of libraries and librarians.";
+  await wait("document.querySelector('#narrative-message').textContent.length > 0", 15000);
+  const dialogueText = await evaluate("document.querySelector('#narrative-message').textContent");
+  if (dialogueText.length < firstDialogue.length) {
+    await click('#narrative-next');
+    assert.equal(await evaluate("document.querySelector('#narrative-message').textContent"), firstDialogue,
+      'Next should reveal the current message before advancing it');
+  }
   if (!measureOnly) await screenshot('02-dialogue');
   await click('#narrative-skip');
   await wait("officeProfile.snapshot().phase === 'investigation'");
@@ -414,7 +434,7 @@ try {
     await wait('officeProfile.snapshot().inspecting');
   };
   await inspect();
-  await wait("Number(document.querySelector('#inspection-ui').style.opacity) > 0.99");
+  await wait("Number(getComputedStyle(document.querySelector('.inspection-view')).opacity) > 0.99");
   if (!measureOnly) await screenshot('04-inspection');
   const initialInspection = await evaluate('officeProfile.snapshot().inspection');
   await mouse('mouseMoved', 640, 400);
@@ -477,6 +497,7 @@ try {
     await click('#narrative-skip');
     await click('#narrative-next');
     await click('#play-game');
+    await wait("document.querySelector('#narrative-ui').open");
     await click('#narrative-skip');
   }
   assert.equal(await evaluate("document.querySelector('#narrative-ui').dataset.view"), 'failure');
