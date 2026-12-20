@@ -414,9 +414,26 @@ try {
     await wait('officeProfile.snapshot().inspecting');
   };
   await inspect();
+  await wait("Number(document.querySelector('#inspection-ui').style.opacity) > 0.99");
   if (!measureOnly) await screenshot('04-inspection');
+  const initialInspection = await evaluate('officeProfile.snapshot().inspection');
+  await mouse('mouseMoved', 640, 400);
+  await mouse('mousePressed', 640, 400, { button: 'left', buttons: 1, clickCount: 1 });
+  await mouse('mouseMoved', 710, 435, { button: 'left', buttons: 1 });
+  await mouse('mouseReleased', 710, 435, { button: 'left', clickCount: 1 });
+  await sleep(250);
+  const rotatedInspection = await evaluate('officeProfile.snapshot().inspection');
+  assert.notDeepEqual(rotatedInspection.cameraQuaternion, initialInspection.cameraQuaternion,
+    'dragging the inspected prop should rotate its view');
+  const distance = (position) => Math.hypot(...position);
+  await mouse('mouseWheel', 640, 400, { deltaY: 120, deltaX: 0 });
+  await sleep(250);
+  const zoomedInspection = await evaluate('officeProfile.snapshot().inspection');
+  assert.notEqual(distance(zoomedInspection.cameraPosition), distance(rotatedInspection.cameraPosition),
+    'scrolling should smoothly zoom the inspected prop');
   await key('j', 'KeyJ', 74);
   await wait("document.querySelector('#journal-ui').open");
+  await wait('!officeProfile.snapshot().inspecting');
   assert.equal(await evaluate('officeProfile.snapshot().inspecting'), false);
   if (!measureOnly) await screenshot('05-journal');
   await key('j', 'KeyJ', 74);

@@ -14,6 +14,7 @@ test('camera reset restores the original rotation after dragging', () => {
   const initial = camera.quaternion.clone();
   const look = createCameraLook(camera);
   look.rotate(30, 20, 100, 100);
+  look.update(0.05);
   assert.ok(!camera.quaternion.equals(initial));
   look.reset();
   assert.ok(camera.quaternion.angleTo(initial) < 1e-7);

@@ -6,6 +6,7 @@ import { createTargeting } from '../src/interaction/targeting.js';
 import { createInteraction } from '../src/interaction/index.js';
 import { createInspectionScene } from '../src/interaction/inspection.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { createOutlineFade } from '../src/scene/postprocessing.js';
 import { readFileSync } from 'node:fs';
 
 test('horizontal view edge reaches the door midpoint at common aspect ratios', () => {
@@ -22,11 +23,29 @@ test('mouse look keeps the camera fixed and preserves pitch bounds', () => {
   const look = createCameraLook(camera);
   for (const [dy, pitch] of [[100, 45], [-200, -75]]) {
     look.rotate(100, dy, 100, 100);
+    for (let i = 0; i < 12; i++) look.update(0.05);
     const rotation = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
     assert.ok(Math.abs(THREE.MathUtils.radToDeg(rotation.x) - pitch) < 0.01);
     assert.ok(Math.abs(rotation.y - horizontalLookLimit(camera)) < 0.01);
     assert.deepEqual(camera.position.toArray(), [0, 1.5, 0.5]);
   }
+});
+
+test('camera drag eases toward its target and settles without moving the player', () => {
+  const camera = new THREE.PerspectiveCamera(90, 16 / 9);
+  camera.position.set(0, 1.5, 0.5);
+  const look = createCameraLook(camera);
+  const start = camera.quaternion.clone();
+  look.rotate(35, -18, 100, 100);
+  assert.ok(camera.quaternion.equals(start), 'drag input should set a target, not jump the view');
+  look.update(1 / 60);
+  const moving = camera.quaternion.clone();
+  assert.ok(moving.angleTo(start) > 0);
+  for (let i = 0; i < 30; i++) look.update(0.05);
+  const settled = camera.quaternion.clone();
+  look.update(0.05);
+  assert.ok(settled.angleTo(camera.quaternion) < 1e-5);
+  assert.deepEqual(camera.position.toArray(), [0, 1.5, 0.5]);
 });
 
 test('targeting uses the cursor position and resolves mesh ancestors', () => {
@@ -41,6 +60,26 @@ test('targeting uses the cursor position and resolves mesh ancestors', () => {
   assert.equal(targeting.find(camera, new THREE.Vector2(0, 0)), null);
   assert.equal(targeting.find(camera, new THREE.Vector2(1 / 3, 0))?.label, 'Desk');
   assert.equal(targeting.find(camera, null), null);
+});
+
+test('hover outline fades in and out while retaining the existing target appearance', () => {
+  const outline = { selectedObjects: [], edgeStrength: 2.5, enabled: false };
+  const fade = createOutlineFade(outline);
+  const target = new THREE.Group();
+  fade.select(target);
+  assert.equal(outline.enabled, false);
+  fade.update(1 / 60);
+  assert.ok(outline.edgeStrength > 0 && outline.edgeStrength < 2.5);
+  assert.deepEqual(outline.selectedObjects, [target]);
+  for (let i = 0; i < 30; i++) fade.update(0.05);
+  assert.equal(outline.edgeStrength, 2.5);
+  assert.equal(outline.enabled, true);
+  fade.select(null);
+  assert.deepEqual(outline.selectedObjects, [target]);
+  for (let i = 0; i < 30; i++) fade.update(0.05);
+  assert.equal(outline.edgeStrength, 0);
+  assert.equal(outline.enabled, false);
+  assert.deepEqual(outline.selectedObjects, []);
 });
 
 test('hover highlights without a label and inspection shows the label until closed', () => {
@@ -126,6 +165,7 @@ test('hover highlights without a label and inspection shows the label until clos
       canvas.emit('pointerdown', pointer(type, 50, 50));
       canvas.emit('pointermove', pointer(type, 75, 50));
       canvas.emit('pointerup', pointer(type, 75, 50));
+      interaction.update(0.05);
       assert.ok(!camera.quaternion.equals(before));
       assert.equal(elements.get('#inspection-ui').hidden, true);
       const released = camera.quaternion.clone();

@@ -6,6 +6,34 @@ import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { addBlenderColorOutput } from './blenderColor.js';
 
+export function createOutlineFade(outline, { strength = 2.5, reducedMotion = false } = {}) {
+  let current = 0;
+  let target = 0;
+  outline.edgeStrength = 0;
+  outline.enabled = false;
+  return {
+    select(object) {
+      if (object) outline.selectedObjects = [object];
+      target = object ? strength : 0;
+      if (reducedMotion) {
+        current = target;
+        outline.edgeStrength = current;
+        outline.enabled = Boolean(object);
+        if (!object) outline.selectedObjects = [];
+      }
+    },
+    update(delta) {
+      if (current === target) return;
+      const amount = reducedMotion ? 1 : 1 - Math.exp(-20 * Math.min(delta, 0.05));
+      current += (target - current) * amount;
+      if (Math.abs(target - current) < 0.01) current = target;
+      outline.edgeStrength = current;
+      outline.enabled = current > 0;
+      if (current === 0) outline.selectedObjects = [];
+    },
+  };
+}
+
 export function createPostProcessing(renderer, scene, camera) {
   const size = renderer.getSize(new THREE.Vector2());
   const mobile = window.matchMedia('(pointer: coarse)').matches;
@@ -34,19 +62,18 @@ export function createPostProcessing(renderer, scene, camera) {
   // Thin clues can intersect desktop surfaces. Keep their occluded edges
   // faintly visible after a visible surface has been targeted.
   outline.hiddenEdgeColor.set(0xffcc83).multiplyScalar(0.35);
-  outline.edgeStrength = 2.5;
   outline.edgeThickness = 1;
-  outline.enabled = false;
+  const highlight = createOutlineFade(outline, {
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
   composer.addPass(outline);
   // SMAA also smooths shader edges. Use lighter multisampling on touch devices.
   if (!mobile) composer.addPass(new SMAAPass());
   addBlenderColorOutput(composer);
   return {
     composer,
-    highlight(object) {
-      outline.selectedObjects = object ? [object] : [];
-      outline.enabled = Boolean(object);
-    },
+    highlight: highlight.select,
+    update: highlight.update,
     setView(nextScene, nextCamera) {
       renderPass.scene = ao.scene = outline.renderScene = nextScene;
       renderPass.camera = ao.camera = outline.renderCamera = nextCamera;

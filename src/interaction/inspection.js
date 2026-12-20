@@ -12,7 +12,13 @@ const emptyScene = new THREE.Scene();
 const emptyCamera = new THREE.Camera();
 
 export function inspectionRenderStats() {
-  return viewerRenderer ? { ...viewerRenderer.info.memory, ...viewerRenderer.info.render } : null;
+  if (!viewerRenderer) return null;
+  return {
+    ...viewerRenderer.info.memory,
+    ...viewerRenderer.info.render,
+    cameraPosition: viewerPass.camera.position.toArray(),
+    cameraQuaternion: viewerPass.camera.quaternion.toArray(),
+  };
 }
 
 export function createInspectionScene(object, office, aspect) {
@@ -89,18 +95,42 @@ export function createInspection(object, canvas, office, aspect) {
 
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.14;
   controls.minDistance = Math.max(sphere.radius * 0.6, 0.05);
   controls.maxDistance = Math.max(fit * 4, 1);
+  const inspectionDistance = camera.position.length();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let active = true;
+  let opacity = reducedMotion ? 1 : 0;
+  if (!reducedMotion) camera.position.multiplyScalar(1.16);
   controls.update();
   return {
     scene, camera,
+    setActive(value) { active = value; },
+    get opacity() { return opacity; },
     resize(newAspect) {
       camera.aspect = newAspect;
       camera.updateProjectionMatrix();
       viewerRenderer.setSize(window.innerWidth, window.innerHeight, false);
       viewerComposer.setSize(window.innerWidth, window.innerHeight);
     },
-    render() { viewerComposer.render(); },
+    render(delta = 0) {
+      if (!reducedMotion) {
+        const amount = 1 - Math.exp(-24 * Math.min(delta, 0.05));
+        const next = active ? opacity + (1 - opacity) * amount : opacity * (1 - amount);
+        opacity = Math.abs(next - (active ? 1 : 0)) < 0.005 ? (active ? 1 : 0) : next;
+        const destination = inspectionDistance * (active ? 1 : 1.16);
+        const currentDistance = camera.position.length();
+        const nextDistance = currentDistance + (destination - currentDistance) * amount;
+        if (currentDistance > 0) camera.position.multiplyScalar(nextDistance / currentDistance);
+      } else if (!active) {
+        opacity = 0;
+      }
+      controls.update();
+      viewerComposer.render();
+      return !active && opacity === 0;
+    },
     dispose() {
       controls.dispose();
       // Release references held by the reused composer and renderer.

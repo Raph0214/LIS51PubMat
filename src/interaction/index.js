@@ -15,6 +15,7 @@ export function createInteraction({
   const message = document.querySelector('#inspection-message');
   let target = null;
   let inspection = null;
+  let inspectionClosing = false;
   let gesture = null;
   let targetElapsed = 0;
   let pointer = null;
@@ -37,26 +38,40 @@ export function createInteraction({
   }
 
   function open() {
-    if (!target || inspection) return;
+    if (!target || inspection || inspectionClosing) return;
     const selected = target;
     onInspect();
     select(null);
     look.setEnabled(false);
     inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
+    inspectionClosing = false;
+    overlay.style.opacity = '0';
     title.textContent = selected.label;
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
     overlay.hidden = false;
   }
 
-  function close() {
+  function finishClose() {
     if (!inspection) return;
     inspection.dispose();
     inspection = null;
+    inspectionClosing = false;
     overlay.hidden = true;
+    overlay.style.opacity = '';
     look.setEnabled(true);
     targetDirty = true;
     canvas.focus();
+  }
+
+  function close() {
+    if (!inspection || inspectionClosing) return;
+    if (typeof inspection.setActive !== 'function') {
+      finishClose();
+      return;
+    }
+    inspectionClosing = true;
+    inspection.setActive(false);
   }
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -129,7 +144,7 @@ export function createInteraction({
     canOpenJournal() { return !gesture; },
     closeInspection: close,
     reset() {
-      close();
+      finishClose();
       const captured = gesture?.id;
       gesture = null;
       if (captured !== undefined && canvas.hasPointerCapture?.(captured)) canvas.releasePointerCapture(captured);
@@ -141,13 +156,17 @@ export function createInteraction({
       look.reset();
     },
     update(delta) {
+      look.update(delta);
+      effects.update?.(delta);
+      if (inspection) {
+        const finished = inspection.render(delta);
+        overlay.style.opacity = String(inspection.opacity ?? (inspectionClosing ? 0 : 1));
+        if (inspectionClosing && finished !== false) finishClose();
+        return;
+      }
       if (isInteractionBlocked()) {
         select(null);
         targetDirty = true;
-        return;
-      }
-      if (inspection) {
-        inspection.render();
         return;
       }
       targetElapsed += delta;

@@ -50,6 +50,7 @@ test('restarting after completion clears rotation and an in-flight drag', () => 
       session.submit();
       handlers.get('pointerdown')(event(20, 20));
       handlers.get('pointermove')(event(65, 50));
+      interaction.update(0.05);
       assert.ok(camera.quaternion.angleTo(initial) > 0.01);
       interaction.reset();
       assert.ok(camera.quaternion.angleTo(initial) < 1e-7);
