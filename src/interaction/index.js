@@ -45,6 +45,7 @@ export function createInteraction({
     look.setEnabled(false);
     inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
     inspectionClosing = false;
+    delete overlay.dataset.closing;
     inspection.setActive?.(true);
     title.textContent = selected.label;
     message.textContent = selected.object.userData.inspectionMessage ?? '';
@@ -57,6 +58,7 @@ export function createInteraction({
     inspection.dispose();
     inspection = null;
     inspectionClosing = false;
+    delete overlay.dataset.closing;
     overlay.hidden = true;
     look.setEnabled(true);
     targetDirty = true;
@@ -70,6 +72,7 @@ export function createInteraction({
       return;
     }
     inspectionClosing = true;
+    overlay.dataset.closing = 'true';
     inspection.setActive(false);
   }
 

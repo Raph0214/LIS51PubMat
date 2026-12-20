@@ -116,11 +116,13 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   assert.match(css, /body:has\(#narrative-ui\[open\]\) #scene-treatment/);
   assert.match(css, /body:has\(#journal-ui\[open\]\) #scene-treatment/);
   assert.match(css, /body:has\(#pause-menu:not\(\[hidden\]\):not\(\[data-transition="leaving"\]\)\) #scene-treatment/);
-  assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\)\) #scene-treatment/);
+  assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\):not\(\[data-closing="true"\]\)\) #scene-treatment/);
   assert.match(menus, /#pause-menu\s*\{\s*background: transparent/);
   assert.match(narrative, /#narrative-ui::backdrop\s*\{\s*background: transparent/);
   assert.match(narrative, /\.dialogue-letter\s*\{\s*opacity: 0;\s*transition: opacity var\(--text-transition-duration\) ease;\s*transition-delay: var\(--letter-delay, 0ms\)/);
   assert.match(narrative, /\.dialogue-letter\.is-visible\s*\{\s*opacity: 1/);
+  assert.match(narrative, /\.narrative-content\s*\{[\s\S]*?position: absolute;[\s\S]*?top: 50%;[\s\S]*?left: 50%;[\s\S]*?transform: translate\(-50%, -50%\)/);
+  assert.doesNotMatch(narrative, /#narrative-ui\[open\]\[data-view="about"\]\s*\{[^}]*display: flex/);
   assert.match(css, /transition: background-color 155ms ease-out, backdrop-filter 155ms ease-out/);
   assert.match(css, /transition-duration: 240ms/);
   assert.doesNotMatch(css, /body:has\(#journal-ui\[open\]\) #pause-open/);

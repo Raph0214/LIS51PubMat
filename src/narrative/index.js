@@ -19,6 +19,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
   let viewChange = 0;
   let viewChangeTimer = null;
   let textKey = null;
+  let renderedTextKey = null;
   let currentSpans = [];
   let revealTimer = null;
   let textAnimating = false;
@@ -29,6 +30,7 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     revealTimer = null;
     textAnimating = false;
     textKey = null;
+    renderedTextKey = null;
     currentSpans = [];
     previousMessage = null;
     viewChange++;
@@ -98,8 +100,8 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     const view = sequence.view;
     if (!view) return;
     dialog.dataset.view = sequence.phase;
-    setMessage(view.message ?? '');
-    if (lastPhase !== null && lastPhase !== sequence.phase && dialog.open && dialog.classList) {
+    const phaseChanged = lastPhase !== null && lastPhase !== sequence.phase;
+    if (phaseChanged && dialog.open && dialog.classList) {
       const change = ++viewChange;
       if (viewChangeTimer !== null) (doc.defaultView ?? globalThis).clearTimeout?.(viewChangeTimer);
       dialog.classList.add('is-changing');
@@ -116,15 +118,17 @@ export function createNarrative({ document: doc = document, canBegin, onBegin, o
     about.hidden = !view.about;
     skip.hidden = !['introduction', 'tracks', 'instructions', 'conclusion'].includes(sequence.phase);
     retry.hidden = !view.retry;
-    if (view.tracks) {
-      trackList.replaceChildren(...view.tracks.map((track) => {
-        const item = doc.createElement('li');
-        item.replaceChildren(...letterSpans(track));
-        return item;
-      }));
-    }
     const key = `${sequence.phase}:${view.message ?? view.tracks?.join('|') ?? ''}`;
-    if (key !== textKey) {
+    if (key !== renderedTextKey) {
+      setMessage(view.message ?? '');
+      if (view.tracks) {
+        trackList.replaceChildren(...view.tracks.map((track) => {
+          const item = doc.createElement('li');
+          item.replaceChildren(...letterSpans(track));
+          return item;
+        }));
+      }
+      renderedTextKey = key;
       const elements = [message];
       if (view.tracks) elements.push(trackList);
       animateText(key, elements);

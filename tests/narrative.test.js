@@ -136,6 +136,41 @@ test('six-track introduction animates the track names as individual letters', ()
   assert.ok(Number.parseInt(trackList.querySelectorAll('.dialogue-letter').at(-1).style['--letter-delay'], 10) > 0);
 });
 
+test('refreshing a dialogue view does not rebuild or restart its active letter animation', () => {
+  const doc = fakeDocument({ reducedMotion: false });
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  const next = doc.querySelector('#narrative-next');
+  narrative.play();
+  for (let i = 0; i < 4; i++) { next.emit('click'); next.emit('click'); }
+  const trackList = doc.querySelector('#narrative-track-list');
+  const trackNodes = [...trackList.children];
+  narrative.refresh();
+  assert.deepEqual(trackList.children, trackNodes);
+  next.emit('click');
+  next.emit('click');
+  assert.equal(narrative.phase, 'instructions');
+  const message = doc.querySelector('#narrative-message');
+  const instructionLetters = [...message.querySelectorAll('.dialogue-letter')];
+  narrative.refresh();
+  assert.deepEqual(message.querySelectorAll('.dialogue-letter'), instructionLetters);
+});
+
+test('success dialogue starts one letter fade and keeps its About transition centered', () => {
+  const doc = fakeDocument({ reducedMotion: false });
+  const narrative = createNarrative({ document: doc, canBegin: () => true });
+  narrative.play();
+  doc.querySelector('#narrative-skip').emit('click');
+  narrative.conclude();
+  const message = doc.querySelector('#narrative-message');
+  const successLetters = [...message.querySelectorAll('.dialogue-letter')];
+  assert.ok(successLetters.length > 50);
+  narrative.refresh();
+  assert.deepEqual(message.querySelectorAll('.dialogue-letter'), successLetters);
+  for (let i = 0; i < 3; i++) { doc.querySelector('#narrative-next').emit('click'); doc.querySelector('#narrative-next').emit('click'); }
+  assert.equal(narrative.phase, 'about');
+  assert.equal(doc.querySelector('#narrative-ui').dataset.view, 'about');
+});
+
 test('Escape cannot dismiss dialogue or About and strand the narrative UI', () => {
   const doc = fakeDocument();
   const narrative = createNarrative({ document: doc, canBegin: () => true });

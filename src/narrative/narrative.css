@@ -37,9 +37,9 @@
   grid-template-rows: min(17rem, 48dvh) auto;
   justify-items: center;
   align-items: center;
-  transition: opacity var(--ui-transition-duration) ease;
+  transition: transform var(--ui-transition-duration) ease;
 }
-#narrative-ui.is-changing .narrative-content { opacity: 0; }
+#narrative-ui.is-changing .narrative-content { transform: translate(-50%, calc(-50% + 5px)); }
 #narrative-message, #narrative-tracks {
   grid-area: 1 / 1;
   margin: 0;
@@ -88,14 +88,9 @@
   flex-direction: column;
   gap: 0.6rem;
 }
-#narrative-ui[open][data-view="about"] { display: flex; flex-direction: column; }
 #narrative-ui[data-view="about"] .narrative-content {
-  position: relative;
-  top: auto;
-  left: auto;
-  transform: none;
-  flex: 0 0 auto;
-  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   padding: 1rem 0;
 }
 #narrative-about h2 { margin: 0 0 0.6rem; }

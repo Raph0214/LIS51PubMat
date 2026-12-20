@@ -47,7 +47,7 @@ body:not(.scene-ready) #office { visibility: hidden; }
 body:has(#narrative-ui[open]) #scene-treatment,
 body:has(#journal-ui[open]) #scene-treatment,
 body:has(#pause-menu:not([hidden]):not([data-transition="leaving"])) #scene-treatment,
-body:has(#inspection-ui:not([hidden])) #scene-treatment {
+body:has(#inspection-ui:not([hidden]):not([data-closing="true"])) #scene-treatment {
   background-color: var(--scene-tint);
   backdrop-filter: blur(var(--scene-soft-blur));
   transition-duration: 240ms;

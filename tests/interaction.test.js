@@ -86,7 +86,7 @@ test('hover highlights without a label and inspection shows the label until clos
   function element() {
     const listeners = new Map();
     return {
-      hidden: true, textContent: '',
+      hidden: true, textContent: '', dataset: {},
       style: {},
       classList: { add() {}, remove() {}, toggle() {} },
       addEventListener: (name, handler) => listeners.set(name, handler),
@@ -195,6 +195,70 @@ test('hover highlights without a label and inspection shows the label until clos
   }
 });
 
+test('inspection marks the blur exit immediately for button, Escape, and programmatic closes', () => {
+  function element() {
+    const listeners = new Map();
+    return {
+      hidden: true, textContent: '', dataset: {}, style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      addEventListener: (name, handler) => listeners.set(name, handler),
+      emit: (name, event = {}) => listeners.get(name)?.(event),
+      focus() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    };
+  }
+  const elements = new Map();
+  const oldDocument = globalThis.document;
+  const oldWindow = globalThis.window;
+  globalThis.document = { querySelector: (selector) => {
+    if (!elements.has(selector)) elements.set(selector, element());
+    return elements.get(selector);
+  } };
+  globalThis.window = element();
+  try {
+    const root = new THREE.Group();
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    prop.position.z = -3;
+    prop.userData = { type: 'track', label: 'Ledger' };
+    root.add(prop);
+    const canvas = element();
+    const camera = new THREE.PerspectiveCamera(90, 1);
+    let complete = false;
+    const interaction = createInteraction({
+      root, props: new Map(), camera, canvas, scene: new THREE.Scene(), effects: { highlight() {} },
+      inspectionFactory: () => ({ setActive() {}, render: () => complete, dispose() {} }),
+    });
+    const overlay = elements.get('#inspection-ui');
+    const open = () => {
+      canvas.emit('pointermove', { clientX: 50, clientY: 50 });
+      interaction.update(0.04);
+      globalThis.window.emit('keydown', { key: 'e' });
+      assert.equal(overlay.hidden, false);
+      assert.equal(overlay.dataset.closing, undefined);
+    };
+    const finish = () => {
+      assert.equal(overlay.dataset.closing, 'true');
+      assert.equal(overlay.hidden, false, 'inspection stays rendered while its own exit animation finishes');
+      complete = true;
+      interaction.update(0.016);
+      assert.equal(overlay.hidden, true);
+      assert.equal(overlay.dataset.closing, undefined);
+      complete = false;
+    };
+    open();
+    elements.get('#close-inspection').emit('click');
+    finish();
+    open();
+    globalThis.window.emit('keydown', { key: 'Escape', preventDefault() {} });
+    finish();
+    open();
+    interaction.closeInspection();
+    finish();
+  } finally {
+    globalThis.document = oldDocument;
+    globalThis.window = oldWindow;
+  }
+});
+
 test('inspection retains metallic materials, environment and office lights', () => {
   const office = new THREE.Scene();
   office.environment = new THREE.Texture();
@@ -224,7 +288,7 @@ test('inspection uses the shared scene treatment for blur and tint', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(css, /--scene-blur:\s*blur\(9px\)/);
   assert.match(css, /#scene-treatment\s*\{[^}]*background-image:\s*var\(--scene-vignette\)[^}]*backdrop-filter:\s*blur\(0px\)[^}]*transition:[^}]*backdrop-filter/);
-  assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\)\) #scene-treatment/);
+  assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\):not\(\[data-closing="true"\]\)\) #scene-treatment/);
   assert.match(css, /body:has\(#narrative-ui\[open\]\) #scene-treatment/);
   assert.match(css, /body:has\(#journal-ui\[open\]\) #scene-treatment/);
 });
