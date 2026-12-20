@@ -185,6 +185,8 @@ test('every evidence status transition and track select/switch/unselect emits on
     Ledger: 'confirmed', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
     'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
   });
+  assert.equal(Object.keys(evidenceEvents[0].trackStatuses).length, TRACKS.length);
+  assert.equal(Object.values(evidenceEvents[0].trackStatuses).includes('selected'), false);
 
   choose(1);
   choose(2);
@@ -192,6 +194,11 @@ test('every evidence status transition and track select/switch/unselect emits on
   const selectionEvents = events.filter(([type]) => type === 'track').map(([, event]) => event);
   assert.deepEqual(selectionEvents.map(({ selectedTrack }) => selectedTrack), [TRACKS[1], TRACKS[2], null]);
   assert.ok(selectionEvents.every(({ evidenceStatuses }) => evidenceStatuses.Ledger === 'unmarked'));
+  assert.deepEqual(selectionEvents[0].trackStatuses, {
+    Librarianship: 'possible', Archiving: 'selected', 'Information Technology': 'possible',
+    'Health Information': 'possible', 'Legal Information': 'possible', Finance: 'possible',
+  });
+  assert.equal(Object.values(selectionEvents[2].trackStatuses).includes('selected'), false);
 });
 
 test('opening the journal cleans up inspection immediately and only once', () => {
@@ -203,4 +210,15 @@ test('opening the journal cleans up inspection immediately and only once', () =>
   journal.close();
   journal.close();
   assert.equal(cleaned, 1);
+});
+
+test('evidence updates report the post-deduction track state after clearing a newly eliminated selection', () => {
+  const evidenceEvents = [];
+  const { mark, choose } = fixture({ onEvidenceChange: (event) => evidenceEvents.push(event) });
+  choose(TRACKS.indexOf('Information Technology'));
+  mark(0, 'confirmed');
+  const [update] = evidenceEvents;
+  assert.equal(update.selectedTrack, null);
+  assert.equal(update.trackStatuses['Information Technology'], 'eliminated');
+  assert.equal(Object.values(update.trackStatuses).includes('selected'), false);
 });

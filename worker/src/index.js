@@ -1,9 +1,11 @@
 const TRACKS = new Set([
   'Librarianship', 'Archiving', 'Information Technology', 'Health Information', 'Legal Information', 'Finance',
 ]);
+const TRACK_ORDER = ['Librarianship', 'Archiving', 'Information Technology', 'Health Information', 'Legal Information', 'Finance'];
 const CLUES = new Set(['Ledger', 'Audit Trail', 'Statistical Report', 'Membership Agreement', 'Preservation Sleeve']);
 const EVIDENCE = ['Ledger', 'Audit Trail', 'Statistical Report', 'Membership Agreement', 'Preservation Sleeve'];
 const STATUSES = new Set(['unmarked', 'confirmed', 'eliminated']);
+const TRACK_STATUSES = new Set(['possible', 'eliminated', 'selected']);
 const ERROR_NAMES = new Set([
   'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError', 'URIError', 'EvalError',
   'UnhandledRejection', 'WebGLInitializationError', 'AssetLoadingError', 'RuntimeError',
@@ -79,6 +81,13 @@ function validTimestamp(value) {
 function validEvidenceStatuses(value) {
   return hasExactKeys(value, EVIDENCE) && EVIDENCE.every((name) => STATUSES.has(value[name]));
 }
+function validTrackStatuses(value, selectedTrack) {
+  if (!hasExactKeys(value, TRACK_ORDER) || !TRACK_ORDER.every((name) => TRACK_STATUSES.has(value[name]))) return false;
+  const selected = TRACK_ORDER.filter((name) => value[name] === 'selected');
+  return selectedTrack === null
+    ? selected.length === 0
+    : selected.length === 1 && selected[0] === selectedTrack;
+}
 function duration(value) { return Number.isInteger(value) && value >= 0 && value <= 31_536_000; }
 
 function validatePayload(payload) {
@@ -94,30 +103,31 @@ function validatePayload(payload) {
   if (event === 'investigation_started') {
     return hasExactKeys(data, ['targetTrack']) && track(data.targetTrack) ? 'gameplay' : null;
   }
-  if (event === 'investigation_restarted') {
-    return hasExactKeys(data, []) ? 'gameplay' : null;
-  }
   if (event === 'investigation_ended') {
     return hasExactKeys(data, ['targetTrack', 'durationSeconds'])
       && track(data.targetTrack) && duration(data.durationSeconds) ? 'gameplay' : null;
   }
   if (event === 'evidence_updated') {
-    return hasExactKeys(data, ['clue', 'targetTrack', 'status', 'evidenceStatuses'])
+    return hasExactKeys(data, ['clue', 'targetTrack', 'status', 'evidenceStatuses', 'selectedTrack', 'trackStatuses'])
       && clue(data.clue) && track(data.targetTrack) && STATUSES.has(data.status)
       && validEvidenceStatuses(data.evidenceStatuses) && data.evidenceStatuses[data.clue] === data.status
+      && (data.selectedTrack === null || track(data.selectedTrack))
+      && validTrackStatuses(data.trackStatuses, data.selectedTrack)
       ? 'gameplay' : null;
   }
   if (event === 'track_selection_updated') {
-    return hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses'])
+    return hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses', 'trackStatuses'])
       && (data.selectedTrack === null || track(data.selectedTrack))
       && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
+      && validTrackStatuses(data.trackStatuses, data.selectedTrack)
       ? 'gameplay' : null;
   }
   if (event === 'investigation_completed') {
-    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack', 'evidenceStatuses', 'durationSeconds'])
+    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack', 'evidenceStatuses', 'trackStatuses', 'durationSeconds'])
       && ['correct', 'incorrect'].includes(data.result)
       && (data.selectedTrack === null || track(data.selectedTrack)) && track(data.targetTrack)
       && validEvidenceStatuses(data.evidenceStatuses)
+      && validTrackStatuses(data.trackStatuses, data.selectedTrack)
       && duration(data.durationSeconds)
       && (data.result === 'correct') === (data.selectedTrack !== null && data.selectedTrack === data.targetTrack)
       ? 'gameplay' : null;
@@ -156,21 +166,23 @@ export function sessionAccentColor(sessionId) {
   return hslToRgb(hue, 0.58, 0.52).reduce((color, channel) => (color << 8) | channel, 0);
 }
 
-function evidenceFields(data, selectedTrack) {
+function evidenceField(data) {
   const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
-  const labels = EVIDENCE.map((name) => {
+  const lines = EVIDENCE.map((name) => {
     const status = data.evidenceStatuses[name];
     const label = status === 'confirmed' ? 'Confirmed' : status === 'eliminated' ? 'Crossed Off' : 'Unmarked';
-    const line = `${markers[status]} ${name} — ${label}`;
-    if (status === 'confirmed') return `\u001b[2;32m${line}\u001b[0m`;
-    if (status === 'eliminated') return `\u001b[2;31m${line}\u001b[0m`;
-    return line;
+    return `${markers[status]} **${name}** — ${label}`;
   }).join('\n');
-  const selected = [selectedTrack ?? 'None', '\u200b', '\u200b', '\u200b', '\u200b'].join('\n');
-  return [
-    { name: 'Evidence', value: `\`\`\`ansi\n${labels}\n\`\`\``, inline: true },
-    { name: 'Track Selected', value: selected, inline: true },
-  ];
+  return { name: 'Evidence', value: lines };
+}
+
+function trackField(data) {
+  const markers = { selected: '✅', eliminated: '❌', possible: '▫️' };
+  const labels = { selected: 'Selected', eliminated: 'Eliminated', possible: 'Possible' };
+  return {
+    name: 'Track',
+    value: TRACK_ORDER.map((name) => `${markers[data.trackStatuses[name]]} **${name}** — ${labels[data.trackStatuses[name]]}`).join('\n'),
+  };
 }
 
 function formatDuration(seconds) {
@@ -179,7 +191,7 @@ function formatDuration(seconds) {
   return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
 }
 
-export function discordEmbed(payload) {
+export function discordEmbed(payload, clientIp) {
   const { event, data, sessionId, timestamp } = payload;
   const fields = [];
   let title;
@@ -190,7 +202,6 @@ export function discordEmbed(payload) {
     title = 'Investigation Started';
     fields.push({ name: 'Target Track', value: data.targetTrack });
   }
-  else if (event === 'investigation_restarted') title = 'Investigation Restarted';
   else if (event === 'investigation_ended') {
     title = 'Investigation Ended';
     fields.push({ name: 'Target Track', value: data.targetTrack });
@@ -198,18 +209,19 @@ export function discordEmbed(payload) {
   } else if (event === 'evidence_updated') {
     title = 'Evidence Updated';
     fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(...evidenceFields(data, '---'));
+    fields.push(evidenceField(data), trackField(data));
   } else if (event === 'track_selection_updated') {
     title = 'Track Selection Updated';
     fields.push({ name: 'Target Track', value: data.targetTrack });
-    fields.push(...evidenceFields(data, data.selectedTrack));
+    fields.push(evidenceField(data), trackField(data));
   } else if (event === 'investigation_completed') {
     title = 'Investigation Completed';
     fields.push(
       { name: 'Result', value: data.result === 'correct' ? ':white_check_mark: Correct' : ':x: Incorrect', inline: true },
       { name: 'Duration', value: formatDuration(data.durationSeconds), inline: true },
       { name: 'Target Track', value: data.targetTrack },
-      ...evidenceFields(data, data.selectedTrack),
+      evidenceField(data),
+      trackField(data),
     );
   }
 
@@ -225,17 +237,22 @@ export function discordEmbed(payload) {
     );
   }
 
-  // Discord footers do not render Markdown. Use a final inline field so the
-  // session ID is genuinely code-formatted; the native embed timestamp stays
-  // in Discord's bottom-right timestamp position.
-  fields.push({ name: 'Session ID', value: `\`${sessionId}\``, inline: true });
-
   return {
     title,
     color,
     timestamp,
-    fields,
+    footer: { text: `${clientIp} • ${sessionId}` },
+    ...(fields.length ? { fields } : {}),
   };
+}
+
+function validClientIp(value) {
+  if (typeof value !== 'string' || value.length > 45) return false;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) {
+    return value.split('.').every((part) => Number(part) <= 255);
+  }
+  if (!value.includes(':')) return false;
+  try { return new URL(`http://[${value}]/`).hostname.startsWith('['); } catch { return false; }
 }
 
 export async function handleRequest(request, env) {
@@ -244,7 +261,7 @@ export async function handleRequest(request, env) {
   if (request.method === 'OPTIONS') return response({}, 204, origin);
   if (request.method !== 'POST') return response({ error: 'Method not allowed.' }, 405, origin);
   const clientIp = request.headers.get('CF-Connecting-IP');
-  if (!clientIp || !env.LOG_RATE_LIMITER) return response({ error: 'Request unavailable.' }, 503, origin);
+  if (!validClientIp(clientIp) || !env.LOG_RATE_LIMITER) return response({ error: 'Request unavailable.' }, 503, origin);
   try {
     const rateLimit = await env.LOG_RATE_LIMITER.limit({ key: clientIp });
     if (!rateLimit || typeof rateLimit.success !== 'boolean') {
@@ -270,7 +287,7 @@ export async function handleRequest(request, env) {
     const delivered = await fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ embeds: [discordEmbed(payload)], allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ embeds: [discordEmbed(payload, clientIp)], allowed_mentions: { parse: [] } }),
     });
     if (!delivered.ok) return response({ error: 'Logging unavailable.' }, 502, origin);
   } catch {

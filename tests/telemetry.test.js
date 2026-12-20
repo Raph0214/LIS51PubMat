@@ -7,6 +7,10 @@ import { discordEmbed, handleRequest, sessionAccentColor } from '../worker/src/i
 const sessionId = '8ef82163-0b6e-4c21-9c20-6b005be12831';
 const eventTimestamp = '2026-12-21T02:00:00.000Z';
 const secondSessionId = '20b29228-9f7b-4dd4-b180-3c0c828f9b81';
+const clientIp = '203.0.113.10';
+const trackStatuses = (selectedTrack = null, eliminatedTracks = []) => Object.fromEntries([
+  'Librarianship', 'Archiving', 'Information Technology', 'Health Information', 'Legal Information', 'Finance',
+].map((name) => [name, name === selectedTrack ? 'selected' : eliminatedTracks.includes(name) ? 'eliminated' : 'possible']));
 const evidenceStatuses = {
   Ledger: 'confirmed',
   'Audit Trail': 'eliminated',
@@ -96,48 +100,52 @@ test('session accent colors are deterministic, shared by a session, and usually 
   assert.ok(color >= 0x000000 && color <= 0xffffff);
 });
 
-test('approved embeds use session accents, inline session IDs, event timestamps and gameplay layouts', () => {
-  const opened = discordEmbed(payload('game_opened', {}));
+test('approved embeds use session accents, footer metadata, event timestamps and gameplay layouts', () => {
+  const opened = discordEmbed(payload('game_opened', {}), clientIp);
   assert.equal(opened.title, 'Game Opened');
-  assert.deepEqual(opened.fields, [{ name: 'Session ID', value: `\`${sessionId}\``, inline: true }]);
+  assert.equal(opened.footer.text, `${clientIp} • ${sessionId}`);
+  assert.equal(opened.fields, undefined);
   assert.equal(opened.timestamp, eventTimestamp);
+  assert.doesNotMatch(opened.footer.text, /\*/);
+  assert.doesNotMatch(opened.footer.text, /2026-12-21/);
   assert.equal(opened.color, sessionAccentColor(sessionId));
-  assert.deepEqual(discordEmbed(payload('game_closed', {})).fields, opened.fields);
+  assert.equal(discordEmbed(payload('game_closed', {}), clientIp).footer.text, opened.footer.text);
 
-  const started = discordEmbed(payload('investigation_started', { targetTrack: 'Archiving' }));
-  assert.deepEqual(started.fields, [
-    { name: 'Target Track', value: 'Archiving' },
-    { name: 'Session ID', value: `\`${sessionId}\``, inline: true },
-  ]);
+  const started = discordEmbed(payload('investigation_started', { targetTrack: 'Archiving' }), clientIp);
+  assert.deepEqual(started.fields, [{ name: 'Target Track', value: 'Archiving' }]);
 
   const confirmed = discordEmbed(payload('evidence_updated', {
     clue: 'Ledger', targetTrack: 'Finance', status: 'confirmed', evidenceStatuses,
-  }));
+    selectedTrack: null, trackStatuses: trackStatuses(),
+  }), clientIp);
   assert.equal(confirmed.title, 'Evidence Updated');
   assert.equal(confirmed.fields[0].name, 'Target Track');
   assert.equal(confirmed.fields[1].name, 'Evidence');
-  assert.equal(confirmed.fields[1].inline, true);
-  assert.match(confirmed.fields[1].value, /^```ansi\n/);
-  assert.ok(confirmed.fields[1].value.includes('\u001b[2;32m✅ Ledger — Confirmed\u001b[0m'));
-  assert.ok(confirmed.fields[1].value.includes('\u001b[2;31m❌ Audit Trail — Crossed Off\u001b[0m'));
-  assert.match(confirmed.fields[1].value, /▫️ Statistical Report — Unmarked/);
-  assert.equal(confirmed.fields[2].name, 'Track Selected');
-  assert.equal(confirmed.fields[2].value.split('\n')[0], '---');
-  assert.equal(confirmed.fields[2].value.split('\n').slice(1).every((line) => line === '\u200b'), true);
+  assert.doesNotMatch(confirmed.fields[1].value, /```/);
+  assert.equal(confirmed.fields[1].value.includes(String.fromCharCode(27)), false);
+  assert.deepEqual(confirmed.fields[1].value.split('\n'), [
+    '✅ **Ledger** — Confirmed', '❌ **Audit Trail** — Crossed Off', '▫️ **Statistical Report** — Unmarked',
+    '✅ **Membership Agreement** — Confirmed', '▫️ **Preservation Sleeve** — Unmarked',
+  ]);
+  assert.equal(confirmed.fields[2].name, 'Track');
+  assert.deepEqual(confirmed.fields[2].value.split('\n'), [
+    '▫️ **Librarianship** — Possible', '▫️ **Archiving** — Possible',
+    '▫️ **Information Technology** — Possible', '▫️ **Health Information** — Possible',
+    '▫️ **Legal Information** — Possible', '▫️ **Finance** — Possible',
+  ]);
 
   const selected = discordEmbed(payload('track_selection_updated', {
-    selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses,
-  }));
+    selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses('Finance', ['Legal Information']),
+  }), clientIp);
   assert.equal(selected.fields[1].value, confirmed.fields[1].value);
-  assert.equal(selected.fields[2].value.split('\n')[0], 'Finance');
-  assert.equal((selected.fields[2].value.match(/Finance/g) ?? []).length, 1);
-  assert.equal(selected.fields[2].value.split('\n').slice(1).every((line) => line === '\u200b'), true);
+  assert.match(selected.fields[2].value, /✅ \*\*Finance\*\* — Selected/);
+  assert.match(selected.fields[2].value, /❌ \*\*Legal Information\*\* — Eliminated/);
 
   const unselected = discordEmbed(payload('track_selection_updated', {
-    selectedTrack: null, targetTrack: 'Finance', evidenceStatuses,
-  }));
-  assert.equal(unselected.fields[2].value.split('\n')[0], 'None');
-  assert.equal((unselected.fields[2].value.match(/None/g) ?? []).length, 1);
+    selectedTrack: null, targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses(),
+  }), clientIp);
+  assert.doesNotMatch(unselected.fields[2].value, /Selected|---/);
+  assert.equal(unselected.footer.text, `${clientIp} • ${sessionId}`);
 });
 
 test('all 243 evidence status combinations render in journal order with the correct markers', () => {
@@ -151,26 +159,26 @@ test('all 243 evidence status combinations render in journal order with the corr
       remaining = Math.floor(remaining / choices.length);
     }
     const field = discordEmbed(payload('track_selection_updated', {
-      selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses: statuses,
-    })).fields[1];
+      selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses: statuses, trackStatuses: trackStatuses('Finance'),
+    }), clientIp).fields[1];
     const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
     const labels = { confirmed: 'Confirmed', eliminated: 'Crossed Off', unmarked: 'Unmarked' };
-    const lines = names.map((name) => {
-      const line = `${markers[statuses[name]]} ${name} — ${labels[statuses[name]]}`;
-      return statuses[name] === 'confirmed' ? `\u001b[2;32m${line}\u001b[0m`
-        : statuses[name] === 'eliminated' ? `\u001b[2;31m${line}\u001b[0m` : line;
-    });
-    assert.equal(field.value, `\`\`\`ansi\n${lines.join('\n')}\n\`\`\``);
+    const lines = names.map((name) => `${markers[statuses[name]]} **${name}** — ${labels[statuses[name]]}`);
+    assert.equal(field.value, lines.join('\n'));
+    assert.doesNotMatch(field.value, /```/);
+    assert.equal(field.value.includes(String.fromCharCode(27)), false);
   }
 });
 
 test('completion results keep green and red indicators independent of the session accent', () => {
   const correct = discordEmbed(payload('investigation_completed', {
-    result: 'correct', selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses, durationSeconds: 272,
-  }));
+    result: 'correct', selectedTrack: 'Finance', targetTrack: 'Finance', evidenceStatuses,
+    trackStatuses: trackStatuses('Finance'), durationSeconds: 272,
+  }), clientIp);
   const incorrect = discordEmbed(payload('investigation_completed', {
-    result: 'incorrect', selectedTrack: 'Archiving', targetTrack: 'Finance', evidenceStatuses, durationSeconds: 272,
-  }, secondSessionId));
+    result: 'incorrect', selectedTrack: 'Archiving', targetTrack: 'Finance', evidenceStatuses,
+    trackStatuses: trackStatuses('Archiving'), durationSeconds: 272,
+  }, secondSessionId), clientIp);
   assert.equal(correct.fields[0].name, 'Result');
   assert.equal(correct.fields[0].value, ':white_check_mark: Correct');
   assert.equal(correct.fields[0].inline, true);
@@ -183,32 +191,28 @@ test('completion results keep green and red indicators independent of the sessio
   assert.equal(correct.fields[1].value, incorrect.fields[1].value);
   assert.equal(correct.fields[2].value, incorrect.fields[2].value);
   assert.equal(correct.fields[3].value, incorrect.fields[3].value);
-  assert.equal(correct.fields[4].value.split('\n')[0], 'Finance');
-  assert.equal(incorrect.fields[4].value.split('\n')[0], 'Archiving');
-  assert.equal(correct.fields[4].value.split('\n').slice(1).every((line) => line === '\u200b'), true);
-  assert.equal(incorrect.fields[4].value.split('\n').slice(1).every((line) => line === '\u200b'), true);
+  assert.match(correct.fields[4].value, /✅ \*\*Finance\*\* — Selected/);
+  assert.match(incorrect.fields[4].value, /✅ \*\*Archiving\*\* — Selected/);
   const noSelection = discordEmbed(payload('investigation_completed', {
-    result: 'incorrect', selectedTrack: null, targetTrack: 'Finance', evidenceStatuses, durationSeconds: 12,
-  }));
-  assert.equal(noSelection.fields[4].value.split('\n')[0], 'None');
-  assert.equal((noSelection.fields[4].value.match(/None/g) ?? []).length, 1);
+    result: 'incorrect', selectedTrack: null, targetTrack: 'Finance', evidenceStatuses,
+    trackStatuses: trackStatuses(), durationSeconds: 12,
+  }), clientIp);
+  assert.doesNotMatch(noSelection.fields[4].value, /Selected/);
 });
 
 test('technical embeds share the session accent and use their event timestamp', () => {
   const technical = discordEmbed(payload('runtime_failure', {
     source: 'render_loop', errorName: 'RuntimeError',
-  }));
-  const gameplay = discordEmbed(payload('game_opened', {}));
+  }), clientIp);
+  const gameplay = discordEmbed(payload('game_opened', {}), clientIp);
   assert.equal(technical.color, gameplay.color);
   assert.equal(technical.timestamp, eventTimestamp);
   assert.equal(technical.title, 'Runtime Failure');
-  assert.equal(technical.fields[2].name, 'Session ID');
-  assert.equal(technical.fields[2].value, `\`${sessionId}\``);
   assert.deepEqual(technical.fields, [
     { name: 'Error Type', value: 'RuntimeError', inline: true },
     { name: 'Source', value: 'render_loop', inline: true },
-    { name: 'Session ID', value: `\`${sessionId}\``, inline: true },
   ]);
+  assert.equal(technical.footer.text, `${clientIp} • ${sessionId}`);
 });
 
 test('page lifecycle logs opening and deduplicates close events while reusing its session', async () => {
@@ -293,22 +297,23 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
   };
   context.after(() => { globalThis.fetch = originalFetch; });
   const send = (event, data, origin = 'https://raph0214.github.io') => handleRequest(new Request('https://worker.example.workers.dev/', {
-    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': clientIp },
     body: JSON.stringify(payload(event, data)),
   }), env);
 
   assert.equal((await send('game_opened', {})).status, 202);
   assert.equal((await send('investigation_started', { targetTrack: 'Librarianship' })).status, 202);
-  assert.equal((await send('investigation_restarted', {})).status, 202);
   assert.equal((await send('investigation_ended', { targetTrack: 'Finance', durationSeconds: 272 })).status, 202);
   assert.equal((await send('evidence_updated', {
     clue: 'Ledger', targetTrack: 'Librarianship', status: 'confirmed', evidenceStatuses,
+    selectedTrack: null, trackStatuses: trackStatuses(),
   })).status, 202);
   assert.equal((await send('track_selection_updated', {
-    selectedTrack: null, targetTrack: 'Librarianship', evidenceStatuses,
+    selectedTrack: 'Finance', targetTrack: 'Librarianship', evidenceStatuses, trackStatuses: trackStatuses('Finance'),
   })).status, 202);
   assert.equal((await send('investigation_completed', {
-    result: 'incorrect', selectedTrack: 'Finance', targetTrack: 'Librarianship', evidenceStatuses, durationSeconds: 272,
+    result: 'incorrect', selectedTrack: 'Finance', targetTrack: 'Librarianship', evidenceStatuses,
+    trackStatuses: trackStatuses('Finance'), durationSeconds: 272,
   })).status, 202);
   assert.equal((await send('runtime_failure', { source: 'render_loop', errorName: 'RuntimeError' })).status, 202);
   assert.equal((await send('runtime_failure', { source: 'dialogue_transition', errorName: 'TypeError' })).status, 202);
@@ -316,37 +321,49 @@ test('Worker validates events and forwards only fixed allowlisted messages to th
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
     env.GAMEPLAY_DISCORD_WEBHOOK, env.GAMEPLAY_DISCORD_WEBHOOK,
-    env.GAMEPLAY_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
+    env.TECHNICAL_DISCORD_WEBHOOK, env.TECHNICAL_DISCORD_WEBHOOK,
   ]);
   assert.deepEqual(deliveries[0].message.allowed_mentions, { parse: [] });
-  const [opened, , restarted, ended, evidence, selection, completion, runtime] = deliveries.map(({ message }) => message.embeds[0]);
+  const [opened, , ended, evidence, selection, completion, runtime] = deliveries.map(({ message }) => message.embeds[0]);
   assert.equal(opened.title, 'Game Opened');
-  assert.equal(opened.fields[0].value, `\`${sessionId}\``);
+  assert.equal(opened.footer.text, `${clientIp} • ${sessionId}`);
+  assert.equal(opened.fields, undefined);
   assert.equal(opened.color, sessionAccentColor(sessionId));
   assert.equal(opened.timestamp, eventTimestamp);
-  assert.equal(restarted.title, 'Investigation Restarted');
   assert.deepEqual(ended.fields, [
     { name: 'Target Track', value: 'Finance' },
     { name: 'Duration', value: '4m 32s', inline: true },
-    { name: 'Session ID', value: `\`${sessionId}\``, inline: true },
   ]);
   assert.equal(evidence.title, 'Evidence Updated');
   assert.deepEqual(evidence.fields, [
     { name: 'Target Track', value: 'Librarianship' },
-    { name: 'Evidence', value: '```ansi\n\u001b[2;32m✅ Ledger — Confirmed\u001b[0m\n\u001b[2;31m❌ Audit Trail — Crossed Off\u001b[0m\n▫️ Statistical Report — Unmarked\n\u001b[2;32m✅ Membership Agreement — Confirmed\u001b[0m\n▫️ Preservation Sleeve — Unmarked\n```', inline: true },
-    { name: 'Track Selected', value: '---\n\u200b\n\u200b\n\u200b\n\u200b', inline: true },
-    { name: 'Session ID', value: `\`${sessionId}\``, inline: true },
+    { name: 'Evidence', value: '✅ **Ledger** — Confirmed\n❌ **Audit Trail** — Crossed Off\n▫️ **Statistical Report** — Unmarked\n✅ **Membership Agreement** — Confirmed\n▫️ **Preservation Sleeve** — Unmarked' },
+    { name: 'Track', value: '▫️ **Librarianship** — Possible\n▫️ **Archiving** — Possible\n▫️ **Information Technology** — Possible\n▫️ **Health Information** — Possible\n▫️ **Legal Information** — Possible\n▫️ **Finance** — Possible' },
   ]);
   assert.equal(selection.title, 'Track Selection Updated');
-  assert.equal(selection.fields[2].value.split('\n')[0], 'None');
+  assert.equal(selection.fields[2].name, 'Track');
+  assert.match(selection.fields[2].value, /✅ \*\*Finance\*\* — Selected/);
   assert.equal(completion.title, 'Investigation Completed');
   assert.equal(completion.fields[0].value, ':x: Incorrect');
   assert.equal(completion.fields[1].value, '4m 32s');
   assert.equal(runtime.title, 'Runtime Failure');
   assert.equal(runtime.color, sessionAccentColor(sessionId));
   assert.equal(runtime.timestamp, eventTimestamp);
-  assert.equal(runtime.fields[2].value, `\`${sessionId}\``);
-  assert.equal(deliveries[8].message.embeds[0].fields[1].value, 'dialogue_transition');
+  assert.equal(runtime.footer.text, `${clientIp} • ${sessionId}`);
+  assert.equal(deliveries[7].message.embeds[0].fields[1].value, 'dialogue_transition');
+  assert.equal(JSON.stringify(opened).match(new RegExp(clientIp, 'g'))?.length, 1);
+  assert.doesNotMatch(JSON.stringify(ended.fields), new RegExp(clientIp));
+  assert.doesNotMatch(JSON.stringify(runtime.fields), new RegExp(clientIp));
+  assert.equal(ended.footer.text, `${clientIp} • ${sessionId}`);
+  assert.equal(evidence.footer.text, `${clientIp} • ${sessionId}`);
+  for (const { message } of deliveries) {
+    const [embed] = message.embeds;
+    assert.equal(embed.footer.text, `${clientIp} • ${sessionId}`);
+    const { footer, ...eventContent } = embed;
+    assert.doesNotMatch(JSON.stringify(eventContent), new RegExp(sessionId));
+    assert.doesNotMatch(JSON.stringify(eventContent), new RegExp(clientIp));
+    assert.equal(footer.text.includes('*'), false);
+  }
   assert.doesNotMatch(JSON.stringify(deliveries), /personal|email|arbitrary/i);
 });
 
@@ -364,15 +381,16 @@ test('Worker accepts the beacon content type and formats game_closed as a gamepl
     headers: {
       Origin: 'https://raph0214.github.io',
       'Content-Type': 'text/plain;charset=UTF-8',
-      'CF-Connecting-IP': '203.0.113.10',
+      'CF-Connecting-IP': clientIp,
     },
     body: closePayload,
   }), env);
   assert.equal(response.status, 202);
   assert.equal(deliveries[0].embeds[0].title, 'Game Closed');
-  assert.equal(deliveries[0].embeds[0].fields[0].value, `\`${sessionId}\``);
+  assert.equal(deliveries[0].embeds[0].footer.text, `${clientIp} • ${sessionId}`);
   assert.equal(deliveries[0].embeds[0].timestamp, eventTimestamp);
-  assert.equal(deliveries[0].embeds[0].fields.length, 1);
+  assert.equal(deliveries[0].embeds[0].fields, undefined);
+  assert.doesNotMatch(await response.text(), /203\.0\.113/);
 });
 
 test('Worker rejects malformed opening and closing payloads while accepting exact lifecycle data', async (context) => {
@@ -390,7 +408,7 @@ test('Worker rejects malformed opening and closing payloads while accepting exac
   }), env);
   assert.equal((await send('game_opened', {})).status, 202);
   assert.equal((await send('game_closed', {})).status, 202);
-  for (const obsolete of ['target_track_generated', 'evidence_confirmed', 'evidence_eliminated', 'track_selected', 'answer_correct', 'answer_incorrect']) {
+  for (const obsolete of ['target_track_generated', 'evidence_confirmed', 'evidence_eliminated', 'track_selected', 'answer_correct', 'answer_incorrect', 'investigation_restarted']) {
     assert.equal((await send(obsolete, {})).status, 400);
   }
   assert.equal((await send('game_opened', { source: 'extra' })).status, 400);
@@ -420,11 +438,15 @@ test('Worker rejects unknown fields, invalid values, oversized bodies, and unapp
   });
   const valid = payload('investigation_started', { targetTrack: 'Finance' });
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, name: 'private' })), env)).status, 400);
+  assert.equal((await handleRequest(request(JSON.stringify({ ...valid, clientIp })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'arbitrary_discord_content' })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, event: 'game_closed', data: { extra: true } })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify(payload('evidence_updated', {
     clue: 'Ledger', targetTrack: 'Finance', status: 'confirmed',
-    evidenceStatuses: { ...evidenceStatuses, Ledger: 'eliminated' },
+    evidenceStatuses: { ...evidenceStatuses, Ledger: 'eliminated' }, selectedTrack: null, trackStatuses: trackStatuses(),
+  }))), env)).status, 400);
+  assert.equal((await handleRequest(request(JSON.stringify(payload('track_selection_updated', {
+    selectedTrack: null, targetTrack: 'Finance', evidenceStatuses, trackStatuses: trackStatuses('Finance'),
   }))), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify({ ...valid, timestamp: 'not-a-timestamp' })), env)).status, 400);
   assert.equal((await handleRequest(request(JSON.stringify(valid), 'https://evil.example'), env)).status, 403);
@@ -434,7 +456,8 @@ test('Worker rejects unknown fields, invalid values, oversized bodies, and unapp
 test('Worker validates completion result vocabulary against selected and target tracks', async () => {
   const completionPayload = {
     ...payload('investigation_completed', {
-      result: 'correct', selectedTrack: 'Librarianship', targetTrack: 'Librarianship', evidenceStatuses, durationSeconds: 3,
+      result: 'correct', selectedTrack: 'Librarianship', targetTrack: 'Librarianship', evidenceStatuses,
+      trackStatuses: trackStatuses('Librarianship'), durationSeconds: 3,
     }),
   };
   const request = () => new Request('https://worker.example.workers.dev/', {
@@ -505,10 +528,32 @@ test('Worker applies the 60-per-60-second binding using CF-Connecting-IP and ret
   assert.equal(keys.length, 61);
   assert.ok(keys.every((key) => key === '203.0.113.27'));
   assert.doesNotMatch(body, /203\.0\.113\.27|secret/i);
-  assert.ok(discordBodies.every((message) => !message.includes('203.0.113.27')));
+  assert.ok(discordBodies.every((message) => {
+    const embed = JSON.parse(message).embeds[0];
+    return embed.footer.text === '203.0.113.27 • ' + sessionId
+      && !JSON.stringify(embed.fields ?? []).includes('203.0.113.27');
+  }));
 
   const missingIp = await send(false);
   assert.equal(missingIp.status, 503);
   assert.equal(forwarded, 60);
   assert.equal(keys.length, 61);
+});
+
+test('Worker rejects malformed client IP metadata without returning or forwarding it', async (context) => {
+  const originalFetch = globalThis.fetch;
+  let forwarded = 0;
+  globalThis.fetch = async () => { forwarded++; return new Response(null, { status: 204 }); };
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const request = new Request('https://worker.example.workers.dev/', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://raph0214.github.io', 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10-injected',
+    },
+    body: JSON.stringify(payload('game_opened', {})),
+  });
+  const response = await handleRequest(request, env);
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /203\.0\.113|injected/);
+  assert.equal(forwarded, 0);
 });

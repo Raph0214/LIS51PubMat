@@ -111,7 +111,7 @@ const narrative = createNarrative({
     return true;
   },
   onRetry() {
-    investigationEvents.prepareRestart();
+    investigationEvents.end();
     if (!resetInvestigation()) return false;
     investigationEvents.start(targetTrack);
     actions.hidden = false;
@@ -131,17 +131,17 @@ const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
   onOpen: () => interaction?.closeInspection(),
-  onCompleted(result, evidenceStatuses) {
+  onCompleted(result, evidenceStatuses, trackStatuses) {
     actions.hidden = true;
     const outcome = result === 'success' ? 'correct' : 'incorrect';
-    investigationEvents.complete({ result: outcome, selectedTrack: session.selected, evidenceStatuses });
+    investigationEvents.complete({ result: outcome, selectedTrack: session.selected, evidenceStatuses, trackStatuses });
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
-  onEvidenceChange({ clue, status, evidenceStatuses }) {
-    telemetry.emit('evidence_updated', { clue, targetTrack, status, evidenceStatuses });
+  onEvidenceChange({ clue, status, evidenceStatuses, selectedTrack, trackStatuses }) {
+    telemetry.emit('evidence_updated', { clue, targetTrack, status, evidenceStatuses, selectedTrack, trackStatuses });
   },
-  onTrackSelected({ selectedTrack, evidenceStatuses }) {
-    telemetry.emit('track_selection_updated', { selectedTrack, targetTrack, evidenceStatuses });
+  onTrackSelected({ selectedTrack, evidenceStatuses, trackStatuses }) {
+    telemetry.emit('track_selection_updated', { selectedTrack, targetTrack, evidenceStatuses, trackStatuses });
   },
 });
 const menus = createMenus({
@@ -152,7 +152,7 @@ const menus = createMenus({
     journal.close();
   },
   onRestart() {
-    investigationEvents.prepareRestart();
+    investigationEvents.end();
     if (!resetInvestigation()) return false;
     investigationEvents.start(targetTrack);
     narrative.resumeInvestigation();

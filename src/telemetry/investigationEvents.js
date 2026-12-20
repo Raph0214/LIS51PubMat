@@ -7,8 +7,6 @@ export function formatInvestigationDuration(totalSeconds) {
 
 export function createInvestigationEvents({ emit, now = () => globalThis.performance?.now?.() ?? Date.now() } = {}) {
   let current = null;
-  let hasStartedBefore = false;
-  let restartPrepared = false;
 
   function durationSeconds() {
     return Math.max(0, Math.floor((now() - current.startedAt) / 1000));
@@ -25,25 +23,17 @@ export function createInvestigationEvents({ emit, now = () => globalThis.perform
   return {
     start(targetTrack) {
       if (current) end();
-      if (hasStartedBefore && !restartPrepared) emit?.('investigation_restarted', {});
-      restartPrepared = false;
       current = { targetTrack, startedAt: now() };
-      hasStartedBefore = true;
       emit?.('investigation_started', { targetTrack });
     },
-    prepareRestart() {
-      const ended = end();
-      if (hasStartedBefore) emit?.('investigation_restarted', {});
-      restartPrepared = hasStartedBefore;
-      return ended;
-    },
-    complete({ result, selectedTrack, evidenceStatuses }) {
+    complete({ result, selectedTrack, evidenceStatuses, trackStatuses }) {
       if (!current) return false;
       const data = {
         result,
         targetTrack: current.targetTrack,
         selectedTrack,
         evidenceStatuses,
+        trackStatuses,
         durationSeconds: durationSeconds(),
       };
       emit?.('investigation_completed', data);

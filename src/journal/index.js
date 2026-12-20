@@ -55,6 +55,10 @@ export function createJournal({
       + '</span></button></li>').join('');
     summary.textContent = possible ? possible + ' of ' + tracks.length + ' tracks possible.' : 'No tracks match your evidence decisions.';
     doc.querySelector('#submit-answer').disabled = possible === 0 || session.completed;
+    return Object.fromEntries(tracks.map(({ name, status }) => [
+      name,
+      session.selected === name ? 'selected' : status,
+    ]));
   }
 
   function open() {
@@ -80,14 +84,16 @@ export function createJournal({
     const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
     const status = statuses.get(name) === button.dataset.status ? 'unmarked' : button.dataset.status;
     statuses.set(name, status);
-    onEvidenceChange?.({ clue: name, status, evidenceStatuses: evidenceSnapshot() });
     row.dataset.mark = status;
     row.querySelector('.evidence-mark').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === status).label;
     for (const action of row.querySelectorAll('button[data-status]')) {
       action.setAttribute('aria-pressed', String(action.dataset.status === status));
     }
     feedback.textContent = '';
-    updateTracks();
+    const trackStatuses = updateTracks();
+    onEvidenceChange?.({
+      clue: name, status, evidenceStatuses: evidenceSnapshot(), selectedTrack: session.selected, trackStatuses,
+    });
   });
   tracksList.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-track-index]');
@@ -95,9 +101,9 @@ export function createJournal({
     const track = TRACKS[Number(button.dataset.trackIndex)];
     if (deduceTracks(matrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
     if (!session.select(track)) return;
-    onTrackSelected?.({ selectedTrack: session.selected, evidenceStatuses: evidenceSnapshot() });
     feedback.textContent = '';
-    updateTracks();
+    const trackStatuses = updateTracks();
+    onTrackSelected?.({ selectedTrack: session.selected, evidenceStatuses: evidenceSnapshot(), trackStatuses });
     if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
   });
   doc.querySelector('#submit-answer').addEventListener('click', () => {
@@ -107,7 +113,7 @@ export function createJournal({
     feedback.textContent = outcome.error ?? '';
     if (!outcome.result) return;
     close();
-    onCompleted?.(outcome.result, evidenceSnapshot());
+    onCompleted?.(outcome.result, evidenceSnapshot(), updateTracks());
   });
   doc.querySelector('#journal-open').addEventListener('click', () => dialog.open ? close() : open());
   doc.querySelector('#journal-close').addEventListener('click', close);
