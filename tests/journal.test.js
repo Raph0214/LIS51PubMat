@@ -168,9 +168,27 @@ test('evidence and track interaction expose only allowlisted gameplay event data
   mark(1, 'eliminated');
   choose(0);
   assert.deepEqual(events, [
-    ['evidence', { clue: EVIDENCE_NAMES[0], status: 'confirmed' }],
-    ['evidence', { clue: EVIDENCE_NAMES[1], status: 'eliminated' }],
-    ['track', TRACKS[0]],
+    ['evidence', {
+      clue: EVIDENCE_NAMES[0], status: 'confirmed',
+      evidenceStatuses: {
+        Ledger: 'confirmed', 'Audit Trail': 'unmarked', 'Statistical Report': 'unmarked',
+        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
+      },
+    }],
+    ['evidence', {
+      clue: EVIDENCE_NAMES[1], status: 'eliminated',
+      evidenceStatuses: {
+        Ledger: 'confirmed', 'Audit Trail': 'eliminated', 'Statistical Report': 'unmarked',
+        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
+      },
+    }],
+    ['track', {
+      selectedTrack: TRACKS[0],
+      evidenceStatuses: {
+        Ledger: 'confirmed', 'Audit Trail': 'eliminated', 'Statistical Report': 'unmarked',
+        'Membership Agreement': 'unmarked', 'Preservation Sleeve': 'unmarked',
+      },
+    }],
   ]);
 });
 

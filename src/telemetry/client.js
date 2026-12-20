@@ -29,10 +29,14 @@ export function createTelemetry({
   const recentTechnicalErrors = new Map();
   const maxTechnicalFingerprints = 100;
 
+  function createPayload(event, data) {
+    return JSON.stringify({ sessionId, event, timestamp: new Date(now()).toISOString(), data });
+  }
+
   function emit(event, data = {}) {
     if (!target || typeof fetcher !== 'function') return;
     try {
-      const body = JSON.stringify({ sessionId, event, data });
+      const body = createPayload(event, data);
       Promise.resolve().then(() => fetcher(target, {
         method: 'POST',
         mode: 'cors',
@@ -76,7 +80,7 @@ export function createTelemetry({
     if (!target) return;
 
     try {
-      const body = JSON.stringify({ sessionId, event: 'game_closed', data: {} });
+      const body = createPayload('game_closed', {});
       if (typeof sendBeacon === 'function' && typeof BlobClass === 'function') {
         try {
           if (sendBeacon(target, new BlobClass([body], { type: 'text/plain' }))) return;

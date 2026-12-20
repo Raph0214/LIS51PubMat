@@ -21,6 +21,10 @@ export function createJournal({
   const matrix = readClueMatrix(design);
   let previousFocus;
 
+  function evidenceSnapshot() {
+    return Object.fromEntries(EVIDENCE_NAMES.map((name) => [name, statuses.get(name)]));
+  }
+
   function updateEvidence() {
     evidenceList.innerHTML = EVIDENCE_NAMES.map((name, index) => {
       const current = statuses.get(name);
@@ -76,7 +80,9 @@ export function createJournal({
     const name = EVIDENCE_NAMES[Number(row.dataset.evidence)];
     const status = statuses.get(name) === button.dataset.status ? 'unmarked' : button.dataset.status;
     statuses.set(name, status);
-    if (status === 'confirmed' || status === 'eliminated') onEvidenceChange?.({ clue: name, status });
+    if (status === 'confirmed' || status === 'eliminated') {
+      onEvidenceChange?.({ clue: name, status, evidenceStatuses: evidenceSnapshot() });
+    }
     row.dataset.mark = status;
     row.querySelector('.evidence-mark').textContent = EVIDENCE_STATUSES.find((entry) => entry.value === status).label;
     for (const action of row.querySelectorAll('button[data-status]')) {
@@ -91,7 +97,7 @@ export function createJournal({
     const track = TRACKS[Number(button.dataset.trackIndex)];
     if (deduceTracks(matrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
     if (!session.select(track)) return;
-    if (session.selected) onTrackSelected?.(session.selected);
+    if (session.selected) onTrackSelected?.({ selectedTrack: session.selected, evidenceStatuses: evidenceSnapshot() });
     feedback.textContent = '';
     updateTracks();
     if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
@@ -103,7 +109,7 @@ export function createJournal({
     feedback.textContent = outcome.error ?? '';
     if (!outcome.result) return;
     close();
-    onCompleted?.(outcome.result);
+    onCompleted?.(outcome.result, evidenceSnapshot());
   });
   doc.querySelector('#journal-open').addEventListener('click', () => dialog.open ? close() : open());
   doc.querySelector('#journal-close').addEventListener('click', close);

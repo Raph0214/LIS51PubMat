@@ -57,7 +57,7 @@ window.addEventListener('unhandledrejection', (event) => {
 
 let targetTrack = null;
 function logInvestigationStart() {
-  telemetry.emit('investigation_started');
+  telemetry.emit('investigation_started', { targetTrack });
   if (targetTrack) telemetry.emit('target_track_generated', { track: targetTrack });
 }
 
@@ -132,18 +132,22 @@ const journal = createJournal({
   design, session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
   onOpen: () => interaction?.closeInspection(),
-  onCompleted(result) {
+  onCompleted(result, evidenceStatuses) {
     actions.hidden = true;
-    const answer = { selectedTrack: session.selected, targetTrack };
+    const answer = { selectedTrack: session.selected, targetTrack, evidenceStatuses };
     const outcome = result === 'success' ? 'correct' : 'incorrect';
     telemetry.emit('investigation_completed', { result: outcome, ...answer });
     telemetry.emit(outcome === 'correct' ? 'answer_correct' : 'answer_incorrect', answer);
     if (result === 'success') narrative.conclude(); else narrative.fail();
   },
-  onEvidenceChange({ clue, status }) {
-    telemetry.emit(status === 'confirmed' ? 'evidence_confirmed' : 'evidence_eliminated', { clue });
+  onEvidenceChange({ clue, status, evidenceStatuses }) {
+    telemetry.emit(status === 'confirmed' ? 'evidence_confirmed' : 'evidence_eliminated', {
+      clue, targetTrack, evidenceStatuses,
+    });
   },
-  onTrackSelected(track) { telemetry.emit('track_selected', { track }); },
+  onTrackSelected({ selectedTrack, evidenceStatuses }) {
+    telemetry.emit('track_selected', { selectedTrack, targetTrack, evidenceStatuses });
+  },
 });
 const menus = createMenus({
   canPause: () => narrative.investigationActive && !session.completed && (!interaction || interaction.canOpenJournal()),

@@ -2,6 +2,8 @@ const TRACKS = new Set([
   'Librarianship', 'Archiving', 'Information Technology', 'Health Information', 'Legal Information', 'Finance',
 ]);
 const CLUES = new Set(['Ledger', 'Audit Trail', 'Statistical Report', 'Membership Agreement', 'Preservation Sleeve']);
+const EVIDENCE = ['Ledger', 'Audit Trail', 'Statistical Report', 'Membership Agreement', 'Preservation Sleeve'];
+const STATUSES = new Set(['unmarked', 'confirmed', 'eliminated']);
 const ERROR_NAMES = new Set([
   'Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'RangeError', 'URIError', 'EvalError',
   'UnhandledRejection', 'WebGLInitializationError', 'AssetLoadingError', 'RuntimeError',
@@ -69,29 +71,52 @@ function hasExactKeys(value, expected) {
 
 function track(value) { return typeof value === 'string' && TRACKS.has(value); }
 function clue(value) { return typeof value === 'string' && CLUES.has(value); }
+function validTimestamp(value) {
+  if (typeof value !== 'string') return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value;
+}
+function validEvidenceStatuses(value) {
+  return hasExactKeys(value, EVIDENCE) && EVIDENCE.every((name) => STATUSES.has(value[name]));
+}
 
 function validatePayload(payload) {
-  if (!hasExactKeys(payload, ['sessionId', 'event', 'data']) || !SESSION_ID.test(payload.sessionId)) return null;
+  if (!hasExactKeys(payload, ['sessionId', 'event', 'timestamp', 'data'])
+    || typeof payload.sessionId !== 'string' || !SESSION_ID.test(payload.sessionId)
+    || !validTimestamp(payload.timestamp)) return null;
   const { event, data } = payload;
   if (typeof event !== 'string' || !data || typeof data !== 'object' || Array.isArray(data)) return null;
 
-  if (event === 'game_opened' || event === 'game_closed' || event === 'investigation_started') {
+  if (event === 'game_opened' || event === 'game_closed') {
     return hasExactKeys(data, []) ? 'gameplay' : null;
   }
-  if (event === 'target_track_generated' || event === 'track_selected') {
+  if (event === 'investigation_started') {
+    return hasExactKeys(data, ['targetTrack']) && track(data.targetTrack) ? 'gameplay' : null;
+  }
+  if (event === 'target_track_generated') {
     return hasExactKeys(data, ['track']) && track(data.track) ? 'gameplay' : null;
   }
   if (event === 'evidence_confirmed' || event === 'evidence_eliminated') {
-    return hasExactKeys(data, ['clue']) && clue(data.clue) ? 'gameplay' : null;
+    const expectedStatus = event === 'evidence_confirmed' ? 'confirmed' : 'eliminated';
+    return hasExactKeys(data, ['clue', 'targetTrack', 'evidenceStatuses'])
+      && clue(data.clue) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
+      && data.evidenceStatuses[data.clue] === expectedStatus ? 'gameplay' : null;
+  }
+  if (event === 'track_selected') {
+    return hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses'])
+      && track(data.selectedTrack) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses)
+      ? 'gameplay' : null;
   }
   if (event === 'investigation_completed') {
-    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack'])
+    return hasExactKeys(data, ['result', 'selectedTrack', 'targetTrack', 'evidenceStatuses'])
       && ['correct', 'incorrect'].includes(data.result)
       && track(data.selectedTrack) && track(data.targetTrack)
+      && validEvidenceStatuses(data.evidenceStatuses)
       && (data.result === 'correct') === (data.selectedTrack === data.targetTrack) ? 'gameplay' : null;
   }
   if (event === 'answer_correct' || event === 'answer_incorrect') {
-    const valid = hasExactKeys(data, ['selectedTrack', 'targetTrack']) && track(data.selectedTrack) && track(data.targetTrack);
+    const valid = hasExactKeys(data, ['selectedTrack', 'targetTrack', 'evidenceStatuses'])
+      && track(data.selectedTrack) && track(data.targetTrack) && validEvidenceStatuses(data.evidenceStatuses);
     if (!valid) return null;
     return (event === 'answer_correct') === (data.selectedTrack === data.targetTrack) ? 'gameplay' : null;
   }
@@ -106,58 +131,96 @@ function validatePayload(payload) {
   return null;
 }
 
-function discordEmbed(payload) {
-  const { event, data, sessionId } = payload;
-  const session = sessionId.slice(0, 8);
+function hslToRgb(hue, saturation, lightness) {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue / 60;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] = section < 1 ? [chroma, secondary, 0]
+    : section < 2 ? [secondary, chroma, 0]
+      : section < 3 ? [0, chroma, secondary]
+        : section < 4 ? [0, secondary, chroma]
+          : section < 5 ? [secondary, 0, chroma] : [chroma, 0, secondary];
+  const offset = lightness - chroma / 2;
+  return [red, green, blue].map((component) => Math.round((component + offset) * 255));
+}
+
+export function sessionAccentColor(sessionId) {
+  let hash = 2166136261;
+  for (let index = 0; index < sessionId.length; index++) {
+    hash ^= sessionId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hue = (hash >>> 0) % 360;
+  return hslToRgb(hue, 0.58, 0.52).reduce((color, channel) => (color << 8) | channel, 0);
+}
+
+function evidenceFields(data, showSelected) {
+  const markers = { confirmed: '✅', eliminated: '❌', unmarked: '▫️' };
+  const labels = EVIDENCE.map((name) => `${markers[data.evidenceStatuses[name]]} ${name}`).join('\n');
+  const selected = showSelected
+    ? [data.selectedTrack, '\u200b', '\u200b', '\u200b', '\u200b'].join('\n')
+    : EVIDENCE.map(() => '---').join('\n');
+  return [
+    { name: 'Evidence', value: labels, inline: true },
+    { name: 'Track Selected', value: selected, inline: true },
+  ];
+}
+
+export function discordEmbed(payload) {
+  const { event, data, sessionId, timestamp } = payload;
   const fields = [];
   let title;
-  let color = 0x827249;
-  if (event === 'game_opened') title = 'Game opened';
-  else if (event === 'game_closed') title = 'Game closed';
-  else if (event === 'investigation_started') title = 'Investigation started';
+  let color = sessionAccentColor(sessionId);
+  if (event === 'game_opened') title = 'Game Opened';
+  else if (event === 'game_closed') title = 'Game Closed';
+  else if (event === 'investigation_started') {
+    title = 'Investigation Started';
+    fields.push({ name: 'Target Track', value: data.targetTrack });
+  }
   else if (event === 'target_track_generated') {
-    title = 'Target track generated';
-    fields.push({ name: 'Target track', value: data.track, inline: true });
+    title = 'Target Track Generated';
+    fields.push({ name: 'Target Track', value: data.track });
   } else if (event === 'evidence_confirmed' || event === 'evidence_eliminated') {
-    title = event === 'evidence_confirmed' ? 'Evidence confirmed' : 'Evidence eliminated';
-    fields.push({ name: 'Clue', value: data.clue, inline: true });
+    title = event === 'evidence_confirmed' ? 'Evidence Confirmed' : 'Evidence Eliminated';
+    fields.push({ name: 'Target Track', value: data.targetTrack });
+    fields.push(...evidenceFields(data, false));
   } else if (event === 'track_selected') {
-    title = 'Track selected';
-    fields.push({ name: 'Track', value: data.track, inline: true });
+    title = 'Track Selected';
+    fields.push({ name: 'Target Track', value: data.targetTrack });
+    fields.push(...evidenceFields(data, true));
   } else if (event === 'investigation_completed') {
-    title = 'Investigation completed';
+    title = 'Investigation Completed';
     fields.push(
-      { name: 'Result', value: data.result, inline: true },
-      { name: 'Selected track', value: data.selectedTrack, inline: true },
-      { name: 'Target track', value: data.targetTrack, inline: true },
+      { name: 'Result', value: data.result === 'correct' ? '🟩 Correct' : '🟥 Incorrect' },
+      { name: 'Target Track', value: data.targetTrack },
+      ...evidenceFields(data, true),
     );
   } else if (event === 'answer_correct' || event === 'answer_incorrect') {
-    title = event === 'answer_correct' ? 'Answer correct' : 'Answer incorrect';
+    title = event === 'answer_correct' ? 'Answer Correct' : 'Answer Incorrect';
     fields.push(
-      { name: 'Selected track', value: data.selectedTrack, inline: true },
-      { name: 'Target track', value: data.targetTrack, inline: true },
+      { name: 'Result', value: event === 'answer_correct' ? '🟩 Correct' : '🟥 Incorrect' },
+      { name: 'Target Track', value: data.targetTrack },
+      ...evidenceFields(data, true),
     );
   }
 
   const technical = ['javascript_error', 'unhandled_rejection', 'asset_load_failure', 'runtime_failure'].includes(event);
   if (technical) {
-    color = 0x9b4f4f;
-    title = event === 'javascript_error' ? 'Uncaught JavaScript error'
-      : event === 'unhandled_rejection' ? 'Unhandled promise rejection'
-        : event === 'asset_load_failure' ? 'Game asset failed to load' : 'Runtime failure';
+    title = event === 'javascript_error' ? 'Uncaught JavaScript Error'
+      : event === 'unhandled_rejection' ? 'Unhandled Promise Rejection'
+        : event === 'asset_load_failure' ? 'Game Asset Failed to Load' : 'Runtime Failure';
     if (event === 'asset_load_failure') fields.push({ name: 'Asset', value: data.asset, inline: true });
     else fields.push(
-      { name: 'Error type', value: data.errorName, inline: true },
+      { name: 'Error Type', value: data.errorName, inline: true },
       { name: 'Source', value: data.source, inline: true },
     );
   }
 
   return {
-    title,
+    title: `${title} · \`${sessionId}\``,
     color,
-    timestamp: new Date().toISOString(),
+    timestamp,
     ...(fields.length ? { fields } : {}),
-    footer: { text: `Session ${session}` },
   };
 }
 
