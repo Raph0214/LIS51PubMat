@@ -1,12 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TRACKS } from '../src/props/catalog.js';
+import { TRACKS, resolveTrackName } from '../src/props/catalog.js';
 import { EVIDENCE_NAMES, createEvidenceStatuses } from '../src/journal/evidence.js';
-import { readClueMatrix, deduceTracks } from '../src/journal/deduction.js';
+import { clueMatrix, deduceTracks } from '../src/journal/deduction.js';
+import { CLUE_ASSOCIATIONS } from '../src/gameData.js';
 
 const design = readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
-const matrix = readClueMatrix(design);
+const matrix = clueMatrix;
+function documentedMatrix(source) {
+  const section = source.split('### Clue Matrix')[1]?.split(/^### /m)[0];
+  const rows = section?.split(/\r?\n/).filter((line) => line.trim().startsWith('|'))
+    .map((line) => line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim()));
+  assert.ok(rows, 'clue matrix exists in GAME_DESIGN.md');
+  return new Map(rows.slice(2).map(([clue, ...cells]) => [
+    clue,
+    new Set(rows[0].slice(1).filter((_, index) => cells[index] === '✓').map(resolveTrackName)),
+  ]));
+}
 const expectedClues = [
   ['Ledger', 'Statistical Report', 'Membership Agreement'],
   ['Ledger', 'Audit Trail', 'Preservation Sleeve'],
@@ -20,11 +31,13 @@ function possible(evidence) {
   return deduceTracks(matrix, evidence).filter((track) => track.status === 'possible').map((track) => track.name);
 }
 
-test('the documented matrix supplies the six track associations', () => {
+test('runtime clue associations match the authoritative design matrix', () => {
+  const documented = documentedMatrix(design);
   for (const [index, track] of TRACKS.entries()) {
     assert.deepEqual(EVIDENCE_NAMES.filter((clue) => matrix.get(clue).has(track)).sort(), expectedClues[index].slice().sort());
   }
-  assert.throws(() => readClueMatrix(design.replace('### Clue Matrix', '### Missing Matrix')));
+  for (const clue of EVIDENCE_NAMES) assert.deepEqual([...matrix.get(clue)], [...documented.get(clue)]);
+  assert.deepEqual(Object.keys(CLUE_ASSOCIATIONS), EVIDENCE_NAMES);
 });
 
 test('confirmed, eliminated and unmarked decisions filter tracks', () => {

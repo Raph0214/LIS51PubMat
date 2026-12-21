@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createJournal } from '../src/journal/index.js';
 import { EVIDENCE_NAMES, EVIDENCE_STATUSES } from '../src/journal/evidence.js';
 import { createInvestigationSession } from '../src/investigation/session.js';
 import { TRACKS } from '../src/props/catalog.js';
-
-const design = readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
 
 function fixture(options = {}) {
   const elements = new Map();
@@ -32,7 +29,7 @@ function fixture(options = {}) {
   const win = element();
   const session = createInvestigationSession();
   session.start(TRACKS[0]);
-  const journal = createJournal({ design, session, document: doc, window: win, ...options });
+  const journal = createJournal({ session, document: doc, window: win, ...options });
   function mark(index, status) {
     const label = {};
     const actions = EVIDENCE_STATUSES.map(({ value }) => ({

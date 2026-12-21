@@ -1,5 +1,5 @@
 import { createEvidenceStatuses, EVIDENCE_NAMES, EVIDENCE_STATUSES } from './evidence.js';
-import { readClueMatrix, deduceTracks } from './deduction.js';
+import { clueMatrix, deduceTracks } from './deduction.js';
 import { TRACKS } from '../props/catalog.js';
 
 const marks = { unmarked: '', confirmed: '✓', eliminated: '×' };
@@ -9,7 +9,7 @@ function isTextInput(target) {
 }
 
 export function createJournal({
-  design, session, onCompleted, onStateChange, onOpen, onClose,
+  session, onCompleted, onStateChange, onOpen, onClose,
   canOpen = () => true, document: doc = document, window: win = window,
 } = {}) {
   const dialog = doc.querySelector('#journal-ui');
@@ -18,7 +18,6 @@ export function createJournal({
   const summary = doc.querySelector('#track-summary');
   const feedback = doc.querySelector('#submission-feedback');
   const statuses = createEvidenceStatuses();
-  const matrix = readClueMatrix(design);
   let previousFocus;
 
   function evidenceSnapshot() {
@@ -40,7 +39,7 @@ export function createJournal({
   }
 
   function updateTracks() {
-    const tracks = deduceTracks(matrix, statuses);
+    const tracks = deduceTracks(clueMatrix, statuses);
     const hasConfirmed = EVIDENCE_NAMES.some((name) => statuses.get(name) === 'confirmed');
     const possible = tracks.filter((track) => track.status === 'possible').length;
     if (session.selected && !tracks.some((track) => track.name === session.selected && track.status === 'possible')) {
@@ -106,7 +105,7 @@ export function createJournal({
     const button = event.target.closest('button[data-track-index]');
     if (!button || !tracksList.contains(button) || button.disabled) return;
     const track = TRACKS[Number(button.dataset.trackIndex)];
-    if (deduceTracks(matrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
+    if (deduceTracks(clueMatrix, statuses).find((entry) => entry.name === track)?.status !== 'possible') return;
     const previousTrackStatuses = updateTracks();
     if (!session.select(track)) return;
     feedback.textContent = '';
@@ -121,8 +120,8 @@ export function createJournal({
     if (event.detail === 0) tracksList.querySelector('[data-track-index="' + TRACKS.indexOf(track) + '"]')?.focus();
   });
   doc.querySelector('#submit-answer').addEventListener('click', () => {
-    if (!deduceTracks(matrix, statuses).some((track) => track.status === 'possible')) return;
-    if (session.selected && !deduceTracks(matrix, statuses).some((track) => track.name === session.selected && track.status === 'possible')) return;
+    if (!deduceTracks(clueMatrix, statuses).some((track) => track.status === 'possible')) return;
+    if (session.selected && !deduceTracks(clueMatrix, statuses).some((track) => track.name === session.selected && track.status === 'possible')) return;
     const outcome = session.submit();
     feedback.textContent = outcome.error ?? '';
     if (!outcome.result) return;

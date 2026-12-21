@@ -18,7 +18,7 @@ import { createInteraction } from './interaction/index.js';
 import { inspectionRenderStats } from './interaction/inspection.js';
 import { createPointerHints } from './interaction/pointerHints.js';
 import { createPropCatalog } from './props/catalog.js';
-import { readContextMessages } from './props/messages.js';
+import { contextMessages } from './props/messages.js';
 import { createPropManager } from './props/manager.js';
 import { createJournal } from './journal/index.js';
 import { createInvestigationSession } from './investigation/session.js';
@@ -26,7 +26,6 @@ import { createNarrative } from './narrative/index.js';
 import { createMenus } from './menus/index.js';
 import { attachPageLifecycle, createTelemetry } from './telemetry/client.js';
 import { createInvestigationEvents } from './telemetry/investigationEvents.js';
-import design from '../GAME_DESIGN.md?raw';
 
 const status = document.querySelector('#status');
 const canvas = document.querySelector('#office');
@@ -128,7 +127,7 @@ const narrative = createNarrative({
   },
 });
 const journal = createJournal({
-  design, session,
+  session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
   onOpen: () => interaction?.closeInspection(),
   onCompleted(result, evidenceStatuses, trackStatuses) {
@@ -266,7 +265,7 @@ loadingManager.onError = (url) => {
 new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(assetUrl).then(async (gltf) => {
   if (loadErrors.length) throw new Error('Office assets could not be loaded: ' + loadErrors.join(', '));
   const inspection = inspectScene(gltf.scene);
-  const catalog = createPropCatalog(inspection, readContextMessages(design));
+  const catalog = createPropCatalog(inspection, contextMessages);
   // The exported prop meshes are templates stored above the office.
   for (const prop of inspection.props.values()) prop.visible = false;
   for (const variant of inspection.variants) variant.object.visible = false;

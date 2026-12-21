@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { inspectScene } from '../src/scene/metadata.js';
 import { createPropCatalog, normalizeName } from '../src/props/catalog.js';
-import { readContextMessages } from '../src/props/messages.js';
+import { contextMessages } from '../src/props/messages.js';
+import { CONTEXT_MESSAGES } from '../src/gameData.js';
 import { createLocatorPools } from '../src/props/locators.js';
 import { planInvestigation } from '../src/props/investigation.js';
 import { createPropManager } from '../src/props/manager.js';
@@ -24,9 +25,27 @@ function loadCatalog() {
     if (node.scale) object.scale.fromArray(node.scale);
     root.add(object);
   }
-  const design = fs.readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
-  return { root, catalog: createPropCatalog(inspectScene(root), readContextMessages(design)) };
+  return { root, catalog: createPropCatalog(inspectScene(root), contextMessages) };
 }
+
+test('runtime context clue messages match GAME_DESIGN.md', () => {
+  const design = fs.readFileSync(new URL('../GAME_DESIGN.md', import.meta.url), 'utf8');
+  const section = design.split('### Context Clue Messages')[1]?.split(/\n### /)[0];
+  assert.ok(section, 'context clue messages exist in GAME_DESIGN.md');
+  const documented = {};
+  let clue;
+  for (const line of section.split(/\r?\n/)) {
+    const heading = line.match(/^\*\*\d+\.\s+(.+?)\*\*$/);
+    if (heading) {
+      clue = heading[1];
+      documented[clue] = {};
+      continue;
+    }
+    const message = line.match(/^- \*\*(.+?):\*\* "(.*)"$/);
+    if (clue && message) documented[clue][message[1]] = message[2];
+  }
+  assert.deepEqual(CONTEXT_MESSAGES, documented);
+});
 
 function seededRandom(seed) {
   return () => {
