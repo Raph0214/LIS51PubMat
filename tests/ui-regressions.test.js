@@ -119,6 +119,7 @@ test('all scene overlays reuse the same distinct vignette, blur and tint', () =>
   assert.match(css, /body:has\(#pause-menu:not\(\[hidden\]\):not\(\[data-transition="leaving"\]\)\) #scene-treatment/);
   assert.match(css, /body:has\(#inspection-ui:not\(\[hidden\]\):not\(\[data-closing="true"\]\)\) #scene-treatment/);
   assert.match(menus, /#pause-menu\s*\{\s*background: transparent/);
+  assert.match(menus, /\.pause-panel\s*\{[^}]*box-sizing: border-box/);
   assert.match(narrative, /#narrative-ui::backdrop\s*\{\s*background: transparent/);
   assert.match(narrative, /\.dialogue-letter\s*\{\s*opacity: 0;\s*transition: opacity var\(--text-transition-duration\) ease;\s*transition-delay: var\(--letter-delay, 0ms\)/);
   assert.match(narrative, /\.dialogue-letter\.is-visible\s*\{\s*opacity: 1/);

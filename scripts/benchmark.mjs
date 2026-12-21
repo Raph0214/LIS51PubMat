@@ -87,6 +87,15 @@ try {
     });
   }
   page.on('pageerror', (error) => failures.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const value = message.text();
+    // Chromium's generic resource error omits the URL. The matching requestfailed
+    // event below retains the URL and classifies telemetry separately from assets.
+    if (/^Failed to load resource: net::ERR_NAME_NOT_RESOLVED$/.test(value)) return;
+    if (value.includes('.workers.dev')) telemetryFailures.push(value);
+    else failures.push(value);
+  });
   page.on('requestfailed', (request) => {
     const message = `${request.method()} ${request.url()}: ${request.failure()?.errorText}`;
     try {
@@ -154,6 +163,14 @@ try {
     await page.screenshot({ path: resolve(screenshotsPath, `${name}.png`) });
   }
   async function measureCameraTransition(name, start) {
+    if (production) {
+      const startedAt = Date.now();
+      await start();
+      await page.waitForFunction(() => document.querySelector('#narrative-ui')?.open);
+      states.push({ name, durationMs: Date.now() - startedAt, completed: true });
+      process.stdout.write(`Measured ${name}\n`);
+      return;
+    }
     const before = await page.evaluate(() => window.officeProfile.snapshot());
     const startedAt = Date.now();
     await start();
@@ -196,27 +213,42 @@ try {
     await page.waitForTimeout(500);
     await measure('dialogue-transition');
     await page.locator('#narrative-skip').evaluate((element) => element.click());
-    await page.waitForFunction(() => !document.querySelector('#narrative-ui')?.open && window.officeProfile.snapshot().phase === 'investigation');
-    await measure('active-investigation');
-    const beforeDrag = await page.evaluate(() => window.officeProfile.snapshot());
-    await page.mouse.move(610, 360);
-    await page.mouse.down();
-    for (let step = 0; step < 6; step++) {
-      await page.mouse.move(610 + (step + 1) * 18, 360 + (step % 2 ? 4 : -4));
-      await page.waitForTimeout(35);
+    if (production) {
+      await page.waitForFunction(() => !document.querySelector('#narrative-ui')?.open
+        && !document.querySelector('#office-actions')?.hidden);
+    } else {
+      await page.waitForFunction(() => !document.querySelector('#narrative-ui')?.open
+        && !document.querySelector('#office-actions')?.hidden
+        && window.officeProfile.snapshot().phase === 'investigation');
     }
-    const duringDrag = await page.evaluate(() => window.officeProfile.snapshot());
-    await page.mouse.up();
-    const afterDrag = await page.evaluate(() => window.officeProfile.snapshot());
-    states.push({
-      name: 'camera-drag',
-      renderedFrames: afterDrag.renderFrameCount - beforeDrag.renderFrameCount,
-      officeComposerRenders: afterDrag.composerRenderCount - beforeDrag.composerRenderCount,
-      renderSubmissionCpuMs: afterDrag.renderSubmissionTotal - beforeDrag.renderSubmissionTotal,
-      frameMedianMs: duringDrag.frameMedian,
-      frameP95Ms: duringDrag.frameP95,
-      camera: afterDrag.camera,
-    });
+    await measure('active-investigation');
+    if (production) {
+      await page.mouse.move(610, 360);
+      await page.mouse.down();
+      await page.mouse.move(670, 370, { steps: 4 });
+      if (!await page.locator('#office.dragging').count()) throw new Error('Production camera drag did not enter its drag state.');
+      await page.mouse.up();
+    } else {
+      const beforeDrag = await page.evaluate(() => window.officeProfile.snapshot());
+      await page.mouse.move(610, 360);
+      await page.mouse.down();
+      for (let step = 0; step < 6; step++) {
+        await page.mouse.move(610 + (step + 1) * 18, 360 + (step % 2 ? 4 : -4));
+        await page.waitForTimeout(35);
+      }
+      const duringDrag = await page.evaluate(() => window.officeProfile.snapshot());
+      await page.mouse.up();
+      const afterDrag = await page.evaluate(() => window.officeProfile.snapshot());
+      states.push({
+        name: 'camera-drag',
+        renderedFrames: afterDrag.renderFrameCount - beforeDrag.renderFrameCount,
+        officeComposerRenders: afterDrag.composerRenderCount - beforeDrag.composerRenderCount,
+        renderSubmissionCpuMs: afterDrag.renderSubmissionTotal - beforeDrag.renderSubmissionTotal,
+        frameMedianMs: duringDrag.frameMedian,
+        frameP95Ms: duringDrag.frameP95,
+        camera: afterDrag.camera,
+      });
+    }
     await page.locator('#journal-open').evaluate((element) => element.click());
     await page.waitForFunction(() => document.querySelector('#journal-ui')?.open);
     await page.locator('#journal-evidence button[data-status="confirmed"]').first().click();
@@ -230,14 +262,67 @@ try {
     await page.locator('#journal-open').evaluate((element) => element.click());
     await page.waitForFunction(() => !document.querySelector('#journal-ui')?.open);
 
-    const target = await page.evaluate(() => window.officeProfile.targets()[0] ?? null);
-    if (!target) throw new Error('Profiler found no visible inspection target.');
-    await page.mouse.click((target.x + 1) * 640, (1 - target.y) * 360);
+    if (production) {
+      const bounds = await page.locator('#office').boundingBox();
+      let targetPoint = null;
+      for (const vertical of [0.32, 0.46, 0.60, 0.74]) {
+        for (const horizontal of [0.18, 0.34, 0.50, 0.66, 0.82]) {
+          const x = bounds.x + bounds.width * horizontal;
+          const y = bounds.y + bounds.height * vertical;
+          await page.mouse.move(x, y);
+          await page.waitForTimeout(60);
+          if (await page.locator('#office.over-prop').count()) { targetPoint = { x, y }; break; }
+        }
+        if (targetPoint) break;
+      }
+      if (!targetPoint) throw new Error('Production walkthrough could not find an interactable office prop.');
+      await page.mouse.click(targetPoint.x, targetPoint.y);
+    } else {
+      const target = await page.evaluate(() => window.officeProfile.targets()[0] ?? null);
+      if (!target) throw new Error('Profiler found no visible inspection target.');
+      await page.mouse.click((target.x + 1) * 640, (1 - target.y) * 360);
+    }
     await page.waitForFunction(() => !document.querySelector('#inspection-ui')?.hidden);
     await measure('object-inspection');
     await screenshot('object-inspection');
+    if (production) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(100);
+      for (const selector of ['#inspection-title', '#close-inspection']) {
+        const bounds = await page.locator(selector).boundingBox();
+        if (!bounds || bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > 390 || bounds.y + bounds.height > 844) {
+          throw new Error(`Mobile production layout clips ${selector}.`);
+        }
+      }
+    }
     await page.locator('#close-inspection').evaluate((element) => element.click());
     await page.waitForFunction(() => document.querySelector('#inspection-ui')?.hidden);
+    if (production) {
+      await page.locator('#journal-open').evaluate((element) => element.click());
+      await page.waitForFunction(() => document.querySelector('#journal-ui')?.open);
+      const journalBounds = await page.locator('#journal-ui').boundingBox();
+      if (!journalBounds || journalBounds.x < 0 || journalBounds.y < 0
+        || journalBounds.x + journalBounds.width > 390 || journalBounds.y + journalBounds.height > 844) {
+        throw new Error('Mobile production journal extends outside the viewport.');
+      }
+      await page.locator('#journal-close').evaluate((element) => element.click());
+      await page.locator('#pause-open').evaluate((element) => element.click());
+      await page.waitForFunction(() => !document.querySelector('#pause-menu')?.hidden);
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('#pause-menu');
+        if (!panel) return false;
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(panel).transform);
+        return Math.abs(matrix.m42) < 0.01;
+      });
+      const pausePanel = await page.locator('.pause-panel').boundingBox();
+      if (!pausePanel || pausePanel.x < 0 || pausePanel.y < 0
+        || pausePanel.x + pausePanel.width > 390 || pausePanel.y + pausePanel.height > 844) {
+        throw new Error('Mobile production pause panel extends outside the viewport.');
+      }
+      await page.locator('#pause-options [data-action="resume"]').evaluate((element) => element.click());
+      await page.waitForFunction(() => document.querySelector('#pause-menu')?.hidden);
+      states.push({ name: 'mobile-layout', passed: true });
+    }
   }
 
   const resources = await page.evaluate(() => performance.getEntriesByType('resource')
