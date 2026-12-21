@@ -23,13 +23,14 @@ export function createOutlineFade(outline, { strength = 2.5, reducedMotion = fal
       }
     },
     update(delta) {
-      if (current === target) return;
+      if (current === target) return false;
       const amount = reducedMotion ? 1 : 1 - Math.exp(-20 * Math.min(delta, 0.05));
       current += (target - current) * amount;
       if (Math.abs(target - current) < 0.01) current = target;
       outline.edgeStrength = current;
       outline.enabled = current > 0;
       if (current === 0) outline.selectedObjects = [];
+      return current !== target;
     },
   };
 }

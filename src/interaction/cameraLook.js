@@ -34,8 +34,10 @@ export function createCameraLook(camera) {
       const amount = reducedMotion ? 1 : 1 - Math.exp(-24 * Math.min(delta, 0.05));
       rotation.x += (target.x - rotation.x) * amount;
       rotation.y += (target.y - rotation.y) * amount;
-      if (Math.abs(target.x - rotation.x) + Math.abs(target.y - rotation.y) < 1e-5) rotation.copy(target);
+      const moving = Math.abs(target.x - rotation.x) + Math.abs(target.y - rotation.y) >= 1e-5;
+      if (!moving) rotation.copy(target);
       camera.quaternion.setFromEuler(rotation);
+      return moving;
     },
     rotate(dx, dy, width, height) {
       if (!enabled || width <= 0 || height <= 0) return;

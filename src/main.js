@@ -12,6 +12,7 @@ import { externalTextures } from './scene/externalTextures.js';
 import { configureLighting, configureShadows } from './scene/lighting.js';
 import { restoreMaterialMaps } from './scene/materials.js';
 import { createPostProcessing } from './scene/postprocessing.js';
+import { createDemandScheduler } from './scene/demandScheduler.js';
 import { createCameraTransition } from './scene/cameraTransition.js';
 import { captureRoomProbe } from './scene/reflections.js';
 import { createInteraction } from './interaction/index.js';
@@ -88,6 +89,14 @@ let officeReady = false;
 let scenePrepared = false;
 let sceneVisible = false;
 let resetInvestigation = () => false;
+let renderScheduler;
+let renderFrameCount = 0;
+let composerRenderCount = 0;
+let inspectionUpdateCount = 0;
+let renderSubmissionTotal = 0;
+function wakeRenderer() {
+  if (scenePrepared && !document.hidden) renderScheduler?.wake();
+}
 const session = createInvestigationSession();
 const actions = document.querySelector('#office-actions');
 const narrative = createNarrative({
@@ -101,12 +110,15 @@ const narrative = createNarrative({
     interaction?.reset();
     menus.game();
     effects.setView(scene, camera);
-    return cameraTransition.start(menuCamera);
+    const transition = cameraTransition.start(menuCamera);
+    wakeRenderer();
+    return transition;
   },
   onBegin() {
     if (!officeReady) return false;
     investigationEvents.start(targetTrack);
     actions.hidden = false;
+    wakeRenderer();
     return true;
   },
   onRetry() {
@@ -114,6 +126,7 @@ const narrative = createNarrative({
     if (!resetInvestigation()) return false;
     investigationEvents.start(targetTrack);
     actions.hidden = false;
+    wakeRenderer();
     return true;
   },
   onMenu() {
@@ -124,12 +137,20 @@ const narrative = createNarrative({
     actions.hidden = true;
     effects.highlight(null);
     effects.setView(scene, menuCamera);
+    wakeRenderer();
   },
 });
 const journal = createJournal({
   session,
   canOpen: () => narrative.journalAvailable && !menus.isPaused && (!interaction || interaction.canOpenJournal()),
-  onOpen: () => interaction?.closeInspection(),
+  onOpen() {
+    interaction?.closeInspection();
+    wakeRenderer();
+  },
+  onClose() {
+    interaction?.refreshPointerTarget();
+    wakeRenderer();
+  },
   onCompleted(result, evidenceStatuses, trackStatuses) {
     actions.hidden = true;
     const outcome = result === 'success' ? 'correct' : 'incorrect';
@@ -160,6 +181,7 @@ const menus = createMenus({
     if (!resetInvestigation()) return false;
     investigationEvents.start(targetTrack);
     narrative.resumeInvestigation();
+    wakeRenderer();
     return true;
   },
   onMenu: () => narrative.mainMenu(),
@@ -178,10 +200,10 @@ function resize() {
   menuCamera.updateProjectionMatrix();
   effects.composer.setSize(width, height);
   interaction?.resize(camera.aspect);
+  wakeRenderer();
 }
 window.addEventListener('resize', resize);
 resize();
-let previousTime = performance.now();
 const profiling = import.meta.env.DEV && new URLSearchParams(window.location.search).has('profile');
 const frameTimes = [];
 let renderTime = 0;
@@ -205,34 +227,55 @@ if (profiling) {
         cameraPosition: camera.position.toArray(), cameraFov: camera.fov,
         cameraTransition: cameraTransition.isActive, cameraTransitionProgress: cameraTransition.progress, renderTime,
         frameSamples: frameTimes.length, officeFramesSkippedForInspection,
+        renderFrameCount, composerRenderCount, inspectionUpdateCount,
+        renderSubmissionTotal,
+        renderScheduled: renderScheduler?.isScheduled ?? false,
         frameMedian: sorted[Math.floor(sorted.length / 2)] ?? null,
         frameP95: sorted[Math.floor(sorted.length * 0.95)] ?? null,
       };
     },
   };
 }
-renderer.setAnimationLoop((time) => {
+function renderFrame(time, delta) {
   if (profiling) {
-    frameTimes.push(time - previousTime);
-    if (frameTimes.length > 180) frameTimes.shift();
+    if (delta === 0) frameTimes.length = 0;
+    else {
+      frameTimes.push(delta * 1000);
+      if (frameTimes.length > 180) frameTimes.shift();
+    }
     renderer.info.reset();
   }
-  const delta = Math.max((time - previousTime) / 1000, 0);
-  previousTime = time;
-  if (!scenePrepared) return;
-  interaction?.update(delta);
-  cameraTransition.update(delta);
+  if (!scenePrepared) return false;
+  renderFrameCount++;
   try {
+    const interactionNeedsFrame = interaction?.update(delta) ?? false;
+    const transitionNeedsFrame = cameraTransition.update(delta);
     if (interaction?.isInspecting) {
       if (profiling) {
         officeFramesSkippedForInspection++;
+        inspectionUpdateCount++;
         renderTime = 0;
       }
     } else {
       const renderStart = profiling ? performance.now() : 0;
       effects.composer.render();
-      if (profiling) renderTime = performance.now() - renderStart;
+      composerRenderCount++;
+      if (profiling) {
+        renderTime = performance.now() - renderStart;
+        renderSubmissionTotal += renderTime;
+      }
     }
+    if (!sceneVisible) {
+      sceneVisible = true;
+      document.body.classList.add('scene-ready');
+      canvas.style.visibility = 'visible';
+      status.hidden = true;
+      menus.ready(true);
+      menus.mainMenu();
+    }
+    const needsFrame = interactionNeedsFrame || transitionNeedsFrame;
+    if (!needsFrame && profiling) frameTimes.length = 0;
+    return needsFrame;
   } catch (error) {
     telemetry.emitTechnical('runtime_failure', { source: 'render_loop', errorName: errorName(error, 'RuntimeError') }, error);
     scenePrepared = false;
@@ -242,16 +285,13 @@ renderer.setAnimationLoop((time) => {
     status.hidden = false;
     status.setAttribute('role', 'alert');
     console.error(error);
-    return;
+    return false;
   }
-  if (!sceneVisible) {
-    sceneVisible = true;
-    document.body.classList.add('scene-ready');
-    canvas.style.visibility = 'visible';
-    status.hidden = true;
-    menus.ready(true);
-    menus.mainMenu();
-  }
+}
+renderScheduler = createDemandScheduler(renderFrame);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) renderScheduler.cancel();
+  else wakeRenderer();
 });
 
 const assetUrl = `${import.meta.env.BASE_URL}assets/game.glb`;
@@ -292,6 +332,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
     root: gltf.scene, props: inspection.props, camera, canvas, scene, effects,
     isJournalOpen: () => journal.isOpen,
     onInspect: () => journal.close(),
+    onChange: wakeRenderer,
     isInteractionBlocked: () => journal.isOpen || session.completed || !narrative.investigationActive || menus.isPaused,
   });
   function startInvestigations(optionalChance) {
@@ -323,6 +364,7 @@ new GLTFLoader(loadingManager).register(externalTextures(assetUrl)).loadAsync(as
   }
   startInvestigations(OPTIONAL_CONTEXT_CHANCE);
   scenePrepared = true;
+  wakeRenderer();
   if (import.meta.env.DEV) {
     const report = {
       props: [...inspection.props.values()].map((object) => ({

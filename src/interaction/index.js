@@ -5,7 +5,7 @@ import { Vector2 } from 'three';
 
 export function createInteraction({
   root, props, camera, canvas, scene, effects, inspectionFactory = createInspection, isJournalOpen = () => false,
-  isInteractionBlocked = () => false, onInspect = () => {},
+  isInteractionBlocked = () => false, onInspect = () => {}, onChange = () => {},
 }) {
   const look = createCameraLook(camera);
   const targeting = createTargeting(root, props);
@@ -28,6 +28,7 @@ export function createInteraction({
       (event.clientX - bounds.left) / bounds.width * 2 - 1,
       1 - (event.clientY - bounds.top) / bounds.height * 2,
     );
+    onChange();
   }
 
   function select(next) {
@@ -35,6 +36,7 @@ export function createInteraction({
     target = next;
     effects.highlight(target?.object ?? null);
     canvas.classList.toggle('over-prop', Boolean(target));
+    onChange();
   }
 
   function open() {
@@ -43,7 +45,7 @@ export function createInteraction({
     onInspect();
     select(null);
     look.setEnabled(false);
-    inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect);
+    inspection = inspectionFactory(selected.object, inspectionCanvas, scene, camera.aspect, onChange);
     inspectionClosing = false;
     delete overlay.dataset.closing;
     inspection.setActive?.(true);
@@ -51,6 +53,7 @@ export function createInteraction({
     message.textContent = selected.object.userData.inspectionMessage ?? '';
     message.hidden = !message.textContent;
     overlay.hidden = false;
+    onChange();
   }
 
   function finishClose() {
@@ -63,6 +66,7 @@ export function createInteraction({
     look.setEnabled(true);
     targetDirty = true;
     canvas.focus();
+    onChange();
   }
 
   function close() {
@@ -74,6 +78,7 @@ export function createInteraction({
     inspectionClosing = true;
     overlay.dataset.closing = 'true';
     inspection.setActive(false);
+    onChange();
   }
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -156,19 +161,22 @@ export function createInteraction({
       canvas.classList.remove('dragging');
       select(null);
       look.reset();
+      onChange();
     },
     update(delta) {
-      look.update(delta);
-      effects.update?.(delta);
+      const lookMoving = look.update(delta);
       if (inspection) {
         const finished = inspection.render(delta);
         if (inspectionClosing && finished !== false) finishClose();
-        return;
+        const highlightAnimating = effects.update?.(delta) ?? false;
+        return Boolean(inspection?.needsFrame) || highlightAnimating;
       }
       if (isInteractionBlocked()) {
-        select(null);
-        targetDirty = true;
-        return;
+        if (target) select(null);
+        targetDirty = false;
+        targetElapsed = 0;
+        const highlightAnimating = effects.update?.(delta) ?? false;
+        return lookMoving || highlightAnimating;
       }
       targetElapsed += delta;
       if (targetDirty && targetElapsed >= 1 / 30) {
@@ -176,15 +184,19 @@ export function createInteraction({
         targetDirty = false;
         targetElapsed = 0;
       }
+      const highlightAnimating = effects.update?.(delta) ?? false;
+      return lookMoving || targetDirty || highlightAnimating;
     },
     get isInspecting() { return Boolean(inspection); },
     targetPoints() { return targeting.targetPoints(camera); },
-    refreshTargets() { targeting.refresh(); targetDirty = true; },
+    refreshTargets() { targeting.refresh(); targetDirty = true; onChange(); },
+    refreshPointerTarget() { targetDirty = true; targetElapsed = 0; onChange(); },
     clearTarget() { select(null); },
     resize(aspect) {
       look.resize();
       targetDirty = true;
       inspection?.resize(aspect);
+      onChange();
     },
   };
 }

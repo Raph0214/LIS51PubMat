@@ -71,7 +71,7 @@ export function createInspectionScene(object, office, aspect) {
   return { scene, camera, sphere, fit };
 }
 
-export function createInspection(object, canvas, office, aspect) {
+export function createInspection(object, canvas, office, aspect, onChange = () => {}) {
   if (!viewerRenderer) {
     viewerRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
     viewerRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -97,6 +97,8 @@ export function createInspection(object, canvas, office, aspect) {
   controls.enablePan = false;
   controls.enableDamping = true;
   controls.dampingFactor = 0.14;
+  controls.addEventListener('start', onChange);
+  controls.addEventListener('change', onChange);
   controls.minDistance = Math.max(sphere.radius * 0.6, 0.05);
   controls.maxDistance = Math.max(fit * 4, 1);
   const inspectionDistance = camera.position.length();
@@ -105,6 +107,7 @@ export function createInspection(object, canvas, office, aspect) {
   let active = false;
   let opacity = reducedMotion ? 1 : 0;
   let exitDistance = inspectionDistance * 1.16;
+  let needsFrame = true;
   if (!reducedMotion) camera.position.multiplyScalar(1.16);
   controls.update();
   return {
@@ -122,11 +125,12 @@ export function createInspection(object, canvas, office, aspect) {
       viewerComposer.setSize(window.innerWidth, window.innerHeight);
     },
     render(delta = 0) {
+      let transitioning = false;
       if (!reducedMotion) {
         const amount = 1 - Math.exp(-24 * Math.max(delta, 0));
         const next = active ? opacity + (1 - opacity) * amount : opacity * (1 - amount);
         opacity = Math.abs(next - (active ? 1 : 0)) < 0.005 ? (active ? 1 : 0) : next;
-        const transitioning = active ? opacity < 1 : opacity > 0;
+        transitioning = active ? opacity < 1 : opacity > 0;
         if (transitioning) {
           const destination = active ? inspectionDistance : exitDistance;
           const currentDistance = camera.position.length();
@@ -136,10 +140,12 @@ export function createInspection(object, canvas, office, aspect) {
       } else if (!active) {
         opacity = 0;
       }
-      controls.update();
+      const controlsMoving = controls.update();
       viewerComposer.render();
+      needsFrame = transitioning || controlsMoving;
       return !active && opacity === 0;
     },
+    get needsFrame() { return needsFrame; },
     dispose() {
       controls.dispose();
       view.classList.remove('is-visible');
