@@ -64,5 +64,7 @@ body:has(#pause-menu:not([hidden]):not([data-transition="leaving"])) #office-act
 @media (max-width: 700px) {
   #main-menu { padding: 15vh 0 0 8%; }
   .pause-panel { width: min(70%, 24rem); padding: 12vh 1rem 1.5rem 1.25rem; }
-  #pause-options button, #pause-details button { min-height: 44px; }
+  #play-game, #about-game { font-size: clamp(1.35rem, 5.5vw, 1.6rem); }
+  #pause-options button, #pause-details button { min-height: 44px; font-size: 1.15rem; }
+  #pause-details h2 { font-size: 1.5rem; }
 }

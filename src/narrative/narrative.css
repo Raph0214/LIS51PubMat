@@ -100,9 +100,11 @@
 #narrative-about a { color: var(--paper); text-decoration: underline; text-underline-offset: 0.2em; }
 #narrative-about a:hover { color: #d0d2b1; }
 @media (max-width: 600px) {
-  #narrative-message { font-size: clamp(1.2rem, 5vw, 1.5rem); }
-  #narrative-track-list { gap: 0.4rem; }
+  #narrative-message { font-size: clamp(1.1rem, 4.6vw, 1.35rem); }
+  #narrative-track-list { gap: 0.4rem; font-size: clamp(1rem, 4vw, 1.2rem); }
   .narrative-content { width: calc(100% - 2rem); }
+  #narrative-about h3 { font-size: 1rem; }
+  #narrative-about p { font-size: 0.85rem; }
 }
 @media (max-width: 480px) {
   #narrative-ui[data-view="failure"] .narrative-actions { flex-direction: column; gap: 0; }

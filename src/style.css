@@ -217,6 +217,10 @@ body:has(#inspection-ui:not([hidden])) #office-actions { z-index: 4; }
 }
 @media (max-width: 600px) {
   #journal-open { width: 138px; }
+  #investigation-objective h2 { font-size: 1.05rem; }
+  #investigation-objective p { font-size: 0.76rem; }
+  #inspection-title { font-size: clamp(1.2rem, 5.5vw, 1.5rem); }
+  #inspection-message { font-size: 0.875rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --ui-transition-duration: 1ms; }

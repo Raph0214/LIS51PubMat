@@ -321,7 +321,17 @@ try {
       }
       await page.locator('#pause-options [data-action="resume"]').evaluate((element) => element.click());
       await page.waitForFunction(() => document.querySelector('#pause-menu')?.hidden);
-      states.push({ name: 'mobile-layout', passed: true });
+      await page.setViewportSize({ width: 430, height: 932 });
+      await page.locator('#journal-open').evaluate((element) => element.click());
+      await page.waitForFunction(() => document.querySelector('#journal-ui')?.open);
+      const wideJournal = await page.locator('#journal-ui').boundingBox();
+      if (!wideJournal || wideJournal.x < 0 || wideJournal.y < 0
+        || wideJournal.x + wideJournal.width > 430 || wideJournal.y + wideJournal.height > 932) {
+        throw new Error('Wide mobile production journal extends outside the viewport.');
+      }
+      await page.locator('#journal-close').evaluate((element) => element.click());
+      await page.waitForFunction(() => !document.querySelector('#journal-ui')?.open);
+      states.push({ name: 'mobile-layout-390x844', passed: true }, { name: 'mobile-layout-430x932', passed: true });
     }
   }
 

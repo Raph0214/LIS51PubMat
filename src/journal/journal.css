@@ -129,16 +129,16 @@
 @media (max-width: 650px) {
   #journal-ui { width: calc(100% - 0.75rem); padding: 0.35rem; }
   .journal-heading { padding: 0.3rem 0.4rem 0.5rem; }
-  #journal-title { font-size: 1.3rem; }
+  #journal-title { font-size: 1.15rem; }
   .journal-pages { height: auto; }
   .journal-page { padding: 0.65rem 0.45rem; }
-  .journal-page h2 { font-size: 1.4rem; }
-  .journal-subtitle, .track-summary { font-size: 0.72rem; }
+  .journal-page h2 { font-size: 1.15rem; }
+  .journal-subtitle, .track-summary { font-size: 0.68rem; }
   .evidence-entry { grid-template-columns: 1fr; }
   .evidence-actions { gap: 0.2rem; }
   .evidence-actions button { min-width: 0; flex: 1; min-height: 40px; padding: 0.1rem; }
   .track-choice { flex-direction: column; align-items: flex-start; }
-  .entry-name { font-size: 0.85rem; }
+  .entry-name { font-size: 0.78rem; }
 }
 @media (min-width: 700px) and (max-width: 899px) {
   .journal-page { padding: 0.75rem 0.6rem; }

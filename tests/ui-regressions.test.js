@@ -141,3 +141,16 @@ test('investigation is prepared on return to the menu, while Begin only opens pl
   assert.match(main, /onBegin\(\)\s*\{\s*if \(!officeReady\) return false/);
   assert.match(main, /onMenu\(\)\s*\{\s*journal\.close\(\);\s*investigationEvents\.end\(\);\s*if \(!resetInvestigation\(\)\) return/);
 });
+
+test('mobile UI typography is reduced while touch target sizes remain usable', () => {
+  const base = read('src/style.css');
+  const menus = read('src/menus/menus.css');
+  const journal = read('src/journal/journal.css');
+  const narrative = read('src/narrative/narrative.css');
+  assert.match(menus, /@media \(max-width: 700px\)[\s\S]*?#play-game, #about-game \{ font-size: clamp/);
+  assert.match(menus, /#pause-options button, #pause-details button \{ min-height: 44px; font-size: 1\.15rem/);
+  assert.match(journal, /@media \(max-width: 650px\)[\s\S]*?#journal-title \{ font-size: 1\.15rem/);
+  assert.match(narrative, /@media \(max-width: 600px\)[\s\S]*?#narrative-message \{ font-size: clamp\(1\.1rem/);
+  assert.match(base, /@media \(max-width: 600px\)[\s\S]*?#inspection-title \{ font-size: clamp/);
+  assert.match(base, /#close-inspection\s*\{[^}]*min-height: 44px/);
+});
